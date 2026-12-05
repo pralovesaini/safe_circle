@@ -255,17 +255,17 @@ export const getSosConversation = async (req, res, next) => {
 export const postSosMessage = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { text } = req.body;
+    const msgText = req.body.text || req.body.message || '';
     const user = req.user;
 
-    if (!text || !text.trim()) {
+    if (!msgText || !msgText.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Message text cannot be empty.'
       });
     }
 
-    const message = await sosService.postMessage(user, id, text);
+    const message = await sosService.postMessage(user, id, msgText);
 
     res.status(201).json({
       success: true,

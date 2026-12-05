@@ -5,6 +5,9 @@ import {
   View,
   Text,
   ScrollView,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
   TouchableOpacity,
   TextInput,
   Linking,
@@ -26,6 +29,7 @@ import { Emergency112Bar } from '../../components/Emergency112Bar.js';
 import { sosApi } from '../../services/sosApi.js';
 import { mapApi } from '../../services/mapApi.js';
 import { locationService } from '../../services/locationService.js';
+import { chatSocket } from '../../services/chatSocket.js';
 import { setLiveGpsLocation } from '../../redux/slices/localitySlice.js';
 import {
   setCurrentAlert,
@@ -192,15 +196,45 @@ export const SOSScreen = ({ navigation, route }) => {
     return () => clearInterval(interval);
   }, [isFocused, loadSosTelemetry]);
 
-  // Poll conversation if alert is active
+  const flatListRef = useRef(null);
+
+  // Real-time SOS socket room + fallback polling while alert is active
   useEffect(() => {
     let msgInterval;
-    if (currentAlert?._id) {
-      loadConversation(currentAlert._id);
-      msgInterval = setInterval(() => loadConversation(currentAlert._id), 4000);
+    let unsubMsg = () => {};
+    let unsubAck = () => {};
+    const alertId = currentAlert?._id;
+    if (alertId) {
+      loadConversation(alertId);
+      chatSocket.connect().then(() => chatSocket.joinSosRoom(alertId)).catch(() => {});
+
+      unsubMsg = chatSocket.on('sos_message', (payload) => {
+        const msgAlertId = payload?.sosAlert?._id || payload?.sosAlert || payload?.alertId || alertId;
+        if (String(msgAlertId) === String(alertId)) {
+          dispatch(addConversationMessage(payload));
+        }
+      });
+
+      unsubAck = chatSocket.on('sos_acknowledged', (payload) => {
+        if (!payload?.alertId || String(payload.alertId) === String(alertId)) {
+          loadConversation(alertId);
+        }
+      });
+
+      msgInterval = setInterval(() => loadConversation(alertId), 8000);
     }
-    return () => clearInterval(msgInterval);
+    return () => {
+      if (msgInterval) clearInterval(msgInterval);
+      unsubMsg();
+      unsubAck();
+    };
   }, [currentAlert?._id]);
+
+  useEffect(() => {
+    if (conversationMessages.length > 0) {
+      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 120);
+    }
+  }, [conversationMessages.length]);
 
   const loadConversation = async (alertId) => {
     try {
@@ -381,6 +415,103 @@ export const SOSScreen = ({ navigation, route }) => {
   const isResponder = currentAlert?.responders?.some(
     (r) => r.user?._id === user?._id || r.user === user?._id
   );
+  const isAlertActive = Boolean(
+    currentAlert && currentAlert.status !== 'CLOSED' && currentAlert.status !== 'CANCELLED'
+  );
+
+  const renderSosChatItem = ({ item: m }) => {
+    const isSys = m.messageType === 'SYSTEM_UPDATE' || m.messageType === 'ALERT_BROADCAST';
+    const senderId = m.sender?._id || m.sender;
+    const isMine = Boolean(senderId && user?._id && String(senderId) === String(user._id));
+    const senderRole = m.sender?.role || 'CITIZEN';
+    const isPolice = senderRole === 'POLICE_ADMIN';
+    const isMod = senderRole === 'MODERATOR';
+    const timeStr = m.createdAt
+      ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : '';
+
+    if (isSys) {
+      return (
+        <View style={[styles.sysBanner, { backgroundColor: colors.emergencyBg, borderColor: colors.emergency + '44' }]}>
+          <Ionicons name="shield-checkmark" size={14} color={colors.emergency} style={{ marginRight: 6 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.emergency }}>
+              {m.messageType === 'ALERT_BROADCAST' ? 'OFFICIAL SOS BROADCAST' : 'DISPATCH UPDATE'}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.textPrimary, marginTop: 2, lineHeight: 18 }}>
+              {m.text}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View
+        style={[
+          styles.bubbleWrapper,
+          { alignSelf: isMine ? 'flex-end' : 'flex-start' }
+        ]}
+      >
+        {!isMine && (
+          <View style={styles.senderMetaRow}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: isPolice ? colors.emergency : colors.textSecondary }}>
+              {m.sender?.fullName || (isPolice ? 'Police Dispatch' : 'Responder')}
+            </Text>
+            {isPolice && (
+              <View style={[styles.roleTag, { backgroundColor: colors.emergency }]}>
+                <Text style={styles.roleTagText}>POLICE</Text>
+              </View>
+            )}
+            {isMod && (
+              <View style={[styles.roleTag, { backgroundColor: colors.primary }]}>
+                <Text style={styles.roleTagText}>MOD</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        <View
+          style={[
+            styles.chatBubble,
+            isMine
+              ? {
+                  backgroundColor: colors.emergency,
+                  borderBottomRightRadius: 4
+                }
+              : {
+                  backgroundColor: colors.surface,
+                  borderColor: isPolice ? colors.emergency + '66' : colors.border,
+                  borderWidth: 1,
+                  borderBottomLeftRadius: 4
+                }
+          ]}
+        >
+          <Text
+            style={{
+              fontSize: 15,
+              lineHeight: 20,
+              color: isMine ? '#FFFFFF' : colors.textPrimary
+            }}
+          >
+            {m.text}
+          </Text>
+          {Boolean(timeStr) && (
+            <Text
+              style={{
+                fontSize: 10,
+                marginTop: 4,
+                alignSelf: 'flex-end',
+                color: isMine ? 'rgba(255,255,255,0.78)' : colors.textMuted
+              }}
+            >
+              {timeStr}
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <AppBackground>
@@ -418,6 +549,127 @@ export const SOSScreen = ({ navigation, route }) => {
         </TouchableOpacity>
       </View>
 
+      {activeTab === 'SOS' && isAlertActive ? (
+        /* ================= EDGE-TO-EDGE ACTIVE SOS LIVE DISPATCH CHAT ================= */
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        >
+          {/* Compact Emergency Status Bar */}
+          <View style={[styles.sosStatusStrip, { backgroundColor: colors.emergencyBg, borderBottomColor: colors.emergency + '44' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <View style={[styles.liveDot, { backgroundColor: colors.emergency }]} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: colors.emergency }} numberOfLines={1}>
+                    SOS {currentAlert.status.replace(/_/g, ' ')} • {currentAlert.emergencyType}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }} numberOfLines={1}>
+                    👥 {currentAlert.responders?.length || 0} active responders • 📍 {currentAlert.approximateLocation?.address || 'Locality vicinity'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {currentAlert.mapPreviewUrl && (
+                  <TouchableOpacity
+                    style={[styles.headerPillBtn, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}
+                    onPress={() => Linking.openURL(currentAlert.mapPreviewUrl)}
+                  >
+                    <Ionicons name="navigate-outline" size={14} color={colors.primary} />
+                  </TouchableOpacity>
+                )}
+
+                {!isSender && !isResponder && (
+                  <TouchableOpacity
+                    style={[styles.headerPillBtn, { backgroundColor: colors.primary }]}
+                    onPress={handleRespond}
+                    disabled={responding}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                      {responding ? '...' : '🙋 Respond'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {isSender && (
+                  <>
+                    <TouchableOpacity
+                      style={[styles.headerPillBtn, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}
+                      onPress={handleCancelSos}
+                    >
+                      <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '700' }}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.headerPillBtn, { backgroundColor: '#16A34A' }]}
+                      onPress={handleCloseSos}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>✓ Resolve</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+            </View>
+          </View>
+
+          {/* Full-Height Live Emergency Thread */}
+          <FlatList
+            ref={flatListRef}
+            data={conversationMessages}
+            keyExtractor={(item, idx) => String(item?._id || idx)}
+            renderItem={renderSosChatItem}
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.chatListContent}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 24 }}>
+                <Ionicons name="chatbubbles-outline" size={38} color={colors.textMuted} />
+                <Text style={[typography.subtitle, { color: colors.textPrimary, marginTop: 10 }]}>
+                  Emergency Dispatch Channel Ready
+                </Text>
+                <Text style={[typography.caption, { color: colors.textMuted, textAlign: 'center', marginTop: 4 }]}>
+                  Messages sent here go immediately to Police dispatchers and verified responders.
+                </Text>
+              </View>
+            }
+          />
+
+          {/* Docked Sleek Composer */}
+          <View style={[styles.composerBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+            <TextInput
+              style={[
+                styles.pillInput,
+                {
+                  backgroundColor: colors.surfaceSecondary,
+                  borderColor: colors.border,
+                  color: colors.textPrimary
+                }
+              ]}
+              placeholder="Message police & responders..."
+              placeholderTextColor={colors.textMuted}
+              value={inputText}
+              onChangeText={setInputText}
+              multiline
+              maxLength={800}
+            />
+            <TouchableOpacity
+              style={[
+                styles.circleSendBtn,
+                { backgroundColor: inputText.trim() ? colors.emergency : colors.border }
+              ]}
+              onPress={handleSendMessage}
+              disabled={sendingMsg || !inputText.trim()}
+            >
+              {sendingMsg ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="send" size={18} color="#FFFFFF" />
+              )}
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      ) : (
       <ScrollView contentContainerStyle={{ padding: spacing.base, paddingBottom: 40 }}>
         {activeTab === 'MAP' ? (
           /* ================= MAP TAB ================= */
@@ -453,136 +705,8 @@ export const SOSScreen = ({ navigation, route }) => {
         ) : (
           /* ================= SOS TAB ================= */
           <View>
-            {/* Active SOS Panel */}
-            {currentAlert && currentAlert.status !== 'CLOSED' && currentAlert.status !== 'CANCELLED' ? (
-              <AppCard style={[styles.activeSosCard, { borderColor: colors.emergency, backgroundColor: colors.emergencyBg }]}>
-                {/* Emergency Header */}
-                <View style={styles.activeHeaderRow}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 26, marginRight: 8 }}>🚨</Text>
-                    <View>
-                      <Text style={[typography.h2, { color: colors.emergency }]}>
-                        SOS ACTIVE ({currentAlert.status.replace(/_/g, ' ')})
-                      </Text>
-                      <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                        Type: {currentAlert.emergencyType} • Created at {new Date(currentAlert.createdAt).toLocaleTimeString()}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Default Emergency Message Box */}
-                <View style={[styles.defaultMsgBox, { backgroundColor: colors.surface, borderColor: colors.emergency }]}>
-                  <Text style={[typography.caption, { color: colors.emergency, fontWeight: '800' }]}>
-                    OFFICIAL BROADCAST MESSAGE
-                  </Text>
-                  <Text style={[typography.body, { color: colors.textPrimary, marginTop: 4 }]}>
-                    "{currentAlert.defaultMessage}"
-                  </Text>
-                  <Text style={[typography.caption, { color: colors.textMuted, marginTop: 4 }]}>
-                    📍 Approximate Location: {currentAlert.approximateLocation?.address || 'Locality vicinity'}
-                  </Text>
-                  {currentAlert.mapPreviewUrl && (
-                    <TouchableOpacity
-                      onPress={() => Linking.openURL(currentAlert.mapPreviewUrl)}
-                      style={{ marginTop: 6 }}
-                    >
-                      <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>
-                        🗺️ View Google Maps Preview ›
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Responders Count */}
-                <View style={[styles.responderRow, { borderTopColor: colors.border }]}>
-                  <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
-                    👥 Responders Active: {currentAlert.responders?.length || 0}
-                  </Text>
-                  {!isSender && !isResponder && (
-                    <AppButton
-                      title="🙋 Volunteer to Help"
-                      variant="primary"
-                      size="sm"
-                      loading={responding}
-                      onPress={handleRespond}
-                    />
-                  )}
-                </View>
-
-                {/* Dedicated SOS Emergency Conversation */}
-                <Text style={[typography.subtitle, { color: colors.textPrimary, marginTop: 12, marginBottom: 4 }]}>
-                  💬 Dedicated Emergency Conversation
-                </Text>
-                <View style={[styles.chatBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
-                    {conversationMessages.map((m, idx) => {
-                      const isSys = m.messageType === 'SYSTEM_UPDATE' || m.messageType === 'ALERT_BROADCAST';
-                      return (
-                        <View
-                          key={m._id || idx}
-                          style={[
-                            styles.msgItem,
-                            isSys
-                              ? { backgroundColor: colors.emergencyBg, borderColor: colors.emergency + '55', borderWidth: 1 }
-                              : m.isSender
-                              ? { backgroundColor: colors.primaryLight, alignSelf: 'flex-end' }
-                              : { backgroundColor: colors.surfaceSecondary, alignSelf: 'flex-start' }
-                          ]}
-                        >
-                          <Text style={[typography.caption, { fontWeight: '700', color: colors.textSecondary }]}>
-                            {m.sender?.fullName || 'System'}:
-                          </Text>
-                          <Text style={[typography.body, { color: colors.textPrimary, marginTop: 2 }]}>
-                            {m.text}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </ScrollView>
-
-                  {/* Message Input */}
-                  <View style={styles.inputRow}>
-                    <TextInput
-                      style={[styles.chatInput, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.background }]}
-                      placeholder="Type urgent update to responders..."
-                      placeholderTextColor={colors.textMuted}
-                      value={inputText}
-                      onChangeText={setInputText}
-                    />
-                    <TouchableOpacity
-                      style={[styles.sendBtn, { backgroundColor: colors.emergency }]}
-                      onPress={handleSendMessage}
-                      disabled={sendingMsg}
-                    >
-                      <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Send</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Action Controls for Sender */}
-                {isSender && (
-                  <View style={styles.actionBtnRow}>
-                    <AppButton
-                      title="✅ Resolve / Close SOS"
-                      variant="primary"
-                      size="md"
-                      onPress={handleCloseSos}
-                      style={{ flex: 1, marginRight: 8 }}
-                    />
-                    <AppButton
-                      title="Cancel Alert"
-                      variant="outline"
-                      size="md"
-                      onPress={handleCancelSos}
-                      style={{ flex: 1 }}
-                    />
-                  </View>
-                )}
-              </AppCard>
-            ) : (
-              /* Idle / Ready SOS Trigger Button */
-              <View style={styles.triggerArea}>
+            {/* Idle / Ready SOS Trigger Button */}
+            <View style={styles.triggerArea}>
                 <Text style={[typography.h2, { color: colors.textPrimary, textAlign: 'center', marginBottom: 6 }]}>
                   Instant Emergency Assistance
                 </Text>
@@ -624,16 +748,16 @@ export const SOSScreen = ({ navigation, route }) => {
                   </TouchableOpacity>
                 </View>
 
-                <View style={styles.guidanceBox}>
+              <View style={styles.guidanceBox}>
                   <Text style={[typography.caption, { color: colors.textMuted, textAlign: 'center' }]}>
                     Accidental activation safeguard: A quick confirmation step will appear before alerting responders.
                   </Text>
                 </View>
               </View>
-            )}
           </View>
         )}
       </ScrollView>
+      )}
 
       {/* Confirmation Modal to Prevent Accidental Activation */}
       <Modal
@@ -794,64 +918,88 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginTop: 16
   },
-  activeSosCard: {
-    padding: 16,
-    borderWidth: 2,
-    borderRadius: 12
+  sosStatusStrip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1
   },
-  activeHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12
+  liveDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: 10
   },
-  defaultMsgBox: {
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginBottom: 12
-  },
-  responderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0'
-  },
-  chatBox: {
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginBottom: 12
-  },
-  msgItem: {
-    padding: 8,
-    borderRadius: 8,
-    marginBottom: 6,
-    maxWidth: '85%'
-  },
-  inputRow: {
-    flexDirection: 'row',
-    marginTop: 8
-  },
-  chatInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 8,
+  headerPillBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    fontSize: 14
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  sendBtn: {
-    marginLeft: 8,
+  chatListContent: {
     paddingHorizontal: 14,
-    justifyContent: 'center',
-    borderRadius: 8
+    paddingVertical: 14,
+    flexGrow: 1
   },
-  actionBtnRow: {
+  sysBanner: {
     flexDirection: 'row',
-    marginTop: 8
+    alignItems: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12
+  },
+  bubbleWrapper: {
+    maxWidth: '82%',
+    marginBottom: 10
+  },
+  senderMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 3,
+    marginLeft: 4
+  },
+  roleTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6
+  },
+  roleTagText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800'
+  },
+  chatBubble: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 18
+  },
+  composerBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    gap: 8
+  },
+  pillInput: {
+    flex: 1,
+    minHeight: 42,
+    maxHeight: 96,
+    borderWidth: 1,
+    borderRadius: 21,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontSize: 15
+  },
+  circleSendBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   modalOverlay: {
     flex: 1,

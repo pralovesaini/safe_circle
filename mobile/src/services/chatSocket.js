@@ -61,6 +61,8 @@ class ChatSocketService {
       'sos_created',
       'sos_staff_created',
       'sos_status_updated',
+      'sos_message',
+      'sos_acknowledged',
       'sos_notification',
       'report_status_updated',
       'notice_created',
@@ -95,6 +97,15 @@ class ChatSocketService {
       this.socket.emit('leave_locality_group', { localityId });
     }
     this.currentLocalityId = null;
+  }
+
+  joinSosRoom(sosId) {
+    if (!sosId) return;
+    if (!this.socket || !this.socket.connected) {
+      this.connect();
+      return;
+    }
+    this.socket.emit('join_sos_room', { sosId }, () => {});
   }
 
   sendMessage(localityId, text, isAnnouncement = false) {

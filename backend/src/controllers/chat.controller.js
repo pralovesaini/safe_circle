@@ -1,7 +1,7 @@
 import { ChatMessage, Locality, User } from '../models/index.js';
 import { validateOutgoingMessage } from '../services/antiSpam.service.js';
 import { chatSpamService } from '../ai/services/chatSpam.service.js';
-import { getIO } from '../services/socket.service.js';
+import { getIO, getOnlineUserIds } from '../services/socket.service.js';
 import { USER_ROLES } from '../constants/roles.js';
 
 /**
@@ -574,17 +574,31 @@ export const markDirectMessagesRead = async (req, res, next) => {
 export const getLocalityGroupMembers = async (req, res, next) => {
   try {
     const { localityId } = req.params;
-    const members = await User.find({
+    const onlineIds = getOnlineUserIds();
+    const membersRaw = await User.find({
       locality: localityId,
       isActive: true
     })
       .select('fullName role verificationStatus locationSharing createdAt')
-      .sort({ role: 1, fullName: 1 });
+      .sort({ role: 1, fullName: 1 })
+      .lean();
+
+    const members = membersRaw
+      .map((m) => ({
+        ...m,
+        isOnline: onlineIds.has(String(m._id))
+      }))
+      .sort((a, b) => {
+        const aScore = (a.isOnline ? 2 : 0) + (a.verificationStatus === 'VERIFIED' ? 1 : 0);
+        const bScore = (b.isOnline ? 2 : 0) + (b.verificationStatus === 'VERIFIED' ? 1 : 0);
+        return bScore - aScore;
+      });
 
     res.status(200).json({
       success: true,
       data: {
         members,
+        onlineCount: members.filter((m) => m.isOnline).length,
         total: members.length
       }
     });

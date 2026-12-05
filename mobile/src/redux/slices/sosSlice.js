@@ -28,7 +28,12 @@ export const sosSlice = createSlice({
       state.conversation.messages = action.payload;
     },
     addConversationMessage: (state, action) => {
-      state.conversation.messages.push(action.payload);
+      const msg = action.payload;
+      if (!msg) return;
+      if (msg._id && state.conversation.messages.some((m) => String(m._id) === String(msg._id))) {
+        return;
+      }
+      state.conversation.messages.push(msg);
     },
     setNearbyUsers: (state, action) => {
       state.nearbyUsers = action.payload;

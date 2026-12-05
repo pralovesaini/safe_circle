@@ -10,6 +10,10 @@ let io = null;
 
 // Track active socket counts per locality: localityId -> Set of socketIds
 const localityActiveSockets = new Map();
+// Track currently online authenticated userIds: userId -> Set of socketIds
+const onlineUserSockets = new Map();
+
+export const getOnlineUserIds = () => new Set(onlineUserSockets.keys());
 
 export const initSocketServer = (httpServer) => {
   io = new Server(httpServer, {
@@ -52,6 +56,11 @@ export const initSocketServer = (httpServer) => {
     let joinedRoom = null;
 
     // Automatically join personal notification & direct chat room
+    const userIdStr = String(user._id);
+    if (!onlineUserSockets.has(userIdStr)) {
+      onlineUserSockets.set(userIdStr, new Set());
+    }
+    onlineUserSockets.get(userIdStr).add(socket.id);
     socket.join(`user:${user._id}`);
 
     // Automatically join assigned locality channel for live SOS alerts
@@ -479,6 +488,14 @@ export const initSocketServer = (httpServer) => {
 
     // Disconnect cleanup
     socket.on('disconnect', () => {
+      const uidStr = String(user._id);
+      const userSockets = onlineUserSockets.get(uidStr);
+      if (userSockets) {
+        userSockets.delete(socket.id);
+        if (userSockets.size === 0) {
+          onlineUserSockets.delete(uidStr);
+        }
+      }
       for (const [locId, sockets] of localityActiveSockets.entries()) {
         if (sockets.has(socket.id)) {
           sockets.delete(socket.id);

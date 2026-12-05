@@ -287,17 +287,21 @@ export default function App() {
     if (!user) return;
     const pollLive = async () => {
       try {
-        const [sosRes, ovRes] = await Promise.all([
+        const [sosRes, ovRes, convoRes] = await Promise.all([
           api.getSosAlerts(),
-          activeTab === 'overview' ? api.getOverview() : Promise.resolve(null)
+          activeTab === 'overview' ? api.getOverview() : Promise.resolve(null),
+          activeTab === 'emergency_convos' && selectedSosConvo
+            ? api.getSosConversation(selectedSosConvo).catch(() => null)
+            : Promise.resolve(null)
         ]);
         if (sosRes?.alerts) setSosAlerts(sosRes.alerts);
         if (ovRes) setOverviewData(ovRes);
+        if (convoRes) setConvoDetails(convoRes);
       } catch (e) {}
     };
-    const timer = setInterval(pollLive, 5000);
+    const timer = setInterval(pollLive, 4000);
     return () => clearInterval(timer);
-  }, [user, activeTab]);
+  }, [user, activeTab, selectedSosConvo]);
 
   const handleLogin = async (e) => {
     e?.preventDefault();
@@ -517,11 +521,13 @@ export default function App() {
     if (!selectedSosConvo || !sosReplyInput.trim() || sendingSosReply) return;
     setSendingSosReply(true);
     try {
-      await api.sendSosMessage(selectedSosConvo, sosReplyInput.trim());
+      const replyText = sosReplyInput.trim();
+      await api.sendSosMessage(selectedSosConvo, replyText);
       setSosReplyInput('');
+      showNotification('Emergency message sent to citizen.');
       await openEmergencyConvo(selectedSosConvo);
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
+      setError(err.response?.data?.message || err.message || 'Failed to send reply.');
     } finally {
       setSendingSosReply(false);
     }
@@ -881,7 +887,7 @@ export default function App() {
                               }}
                               className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-semibold"
                             >
-                              💬 Thread
+                              💬 Communicate
                             </button>
                             <button
                               onClick={() => handleResolveSos(s._id)}
@@ -1228,19 +1234,29 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="h-72 overflow-y-auto space-y-3 p-3 bg-[#130B0E] rounded-lg border border-rose-900/30">
+                  <div className="h-80 overflow-y-auto space-y-3 p-4 bg-[#130B0E] rounded-lg border border-rose-900/30 flex flex-col">
                     {convoDetails.messages?.length > 0 ? (
-                      convoDetails.messages.map((m) => (
-                        <div key={m._id} className="p-3 bg-[#1E1217] border border-rose-900/30 rounded-lg text-xs">
-                          <div className="flex justify-between text-[10px] text-slate-400 mb-1">
-                            <span className="font-bold text-[#F46484]">
-                              {m.sender?.fullName || 'Responder'} ({m.sender?.role || 'CITIZEN'})
-                            </span>
-                            <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
+                      convoDetails.messages.map((m) => {
+                        const isAuthority = ['POLICE_ADMIN', 'MODERATOR'].includes(m.sender?.role) || m.isStaff;
+                        return (
+                          <div
+                            key={m._id}
+                            className={`max-w-[82%] p-3 rounded-2xl text-xs ${
+                              isAuthority
+                                ? 'self-end bg-gradient-to-r from-[#F46484]/25 to-[#C81938]/25 border border-[#F46484]/50'
+                                : 'self-start bg-[#1E1217] border border-rose-900/40'
+                            }`}
+                          >
+                            <div className="flex justify-between gap-4 text-[10px] text-slate-400 mb-1">
+                              <span className={`font-bold ${isAuthority ? 'text-[#F46484]' : 'text-emerald-300'}`}>
+                                {m.sender?.fullName || 'Responder'} ({m.sender?.role || 'CITIZEN'})
+                              </span>
+                              <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
+                            </div>
+                            <p className="text-slate-100 leading-relaxed">{m.text || m.content || m.message}</p>
                           </div>
-                          <p className="text-slate-200">{m.text || m.content || m.message}</p>
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
                       <p className="text-xs text-slate-500 text-center py-8">
                         No messages sent in this emergency thread yet.
@@ -1248,22 +1264,28 @@ export default function App() {
                     )}
                   </div>
 
-                  <form onSubmit={handleSendSosReply} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={sosReplyInput}
-                      onChange={(e) => setSosReplyInput(e.target.value)}
-                      placeholder="Send police dispatch update / instruction to citizen..."
-                      className="flex-1 px-4 py-2 bg-[#130B0E] border border-rose-900/40 rounded-lg text-xs text-white focus:outline-none focus:border-[#F46484]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sendingSosReply || !sosReplyInput.trim()}
-                      className="px-4 py-2 bg-gradient-to-r from-[#F46484] to-[#C81938] text-white text-xs font-semibold rounded-lg disabled:opacity-50"
-                    >
-                      {sendingSosReply ? 'Sending...' : 'Send Reply'}
-                    </button>
-                  </form>
+                  {['CLOSED', 'CANCELLED'].includes(convoDetails.alert?.status) ? (
+                    <div className="p-3 bg-[#130B0E] border border-rose-900/30 rounded-lg text-xs text-slate-400 text-center">
+                      This SOS emergency is {convoDetails.alert?.status} — messaging is closed.
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSendSosReply} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={sosReplyInput}
+                        onChange={(e) => setSosReplyInput(e.target.value)}
+                        placeholder="Send police dispatch update / communicate with citizen..."
+                        className="flex-1 px-4 py-2.5 bg-[#130B0E] border border-rose-900/40 rounded-lg text-xs text-white focus:outline-none focus:border-[#F46484]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={sendingSosReply || !sosReplyInput.trim()}
+                        className="px-5 py-2.5 bg-gradient-to-r from-[#F46484] to-[#C81938] text-white text-xs font-semibold rounded-lg disabled:opacity-50"
+                      >
+                        {sendingSosReply ? 'Sending...' : 'Send Reply ➤'}
+                      </button>
+                    </form>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -72,6 +72,7 @@ export const GroupMembersScreen = ({ navigation, route }) => {
     if (!matchesSearch) return false;
 
     if (selectedRoleFilter === 'ALL') return true;
+    if (selectedRoleFilter === 'ONLINE') return Boolean(m.isOnline || m.locationSharing?.isEnabled);
     if (selectedRoleFilter === 'POLICE') return m.role === 'POLICE_ADMIN';
     if (selectedRoleFilter === 'MODERATORS') return m.role === 'MODERATOR';
     if (selectedRoleFilter === 'VERIFIED') return m.verificationStatus === 'VERIFIED';
@@ -114,9 +115,9 @@ export const GroupMembersScreen = ({ navigation, route }) => {
               <View style={[styles.rolePill, { backgroundColor: roleBadge.bg }]}>
                 <Text style={[styles.rolePillText, { color: roleBadge.text }]}>{roleBadge.label}</Text>
               </View>
-              {item.locationSharing?.isEnabled && (
+              {(item.isOnline || item.locationSharing?.isEnabled) && (
                 <Text style={{ fontSize: 11, color: colors.success, marginLeft: 8, fontWeight: '700' }}>
-                  • Live Nearby
+                  ● {item.isOnline ? 'Online Now' : 'Live Nearby'}
                 </Text>
               )}
             </View>
@@ -157,7 +158,7 @@ export const GroupMembersScreen = ({ navigation, route }) => {
           </View>
 
           <View style={styles.filterRow}>
-            {['ALL', 'POLICE', 'MODERATORS', 'VERIFIED'].map((f) => {
+            {['ALL', 'ONLINE', 'VERIFIED', 'POLICE', 'MODERATORS'].map((f) => {
               const active = selectedRoleFilter === f;
               return (
                 <TouchableOpacity

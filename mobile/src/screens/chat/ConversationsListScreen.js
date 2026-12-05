@@ -15,7 +15,6 @@ import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
 import { AppCard } from '../../components/AppCard.js';
 import { LoadingIndicator } from '../../components/LoadingIndicator.js';
-import { EmptyState } from '../../components/EmptyState.js';
 import chatApi from '../../services/chatApi.js';
 import chatSocket from '../../services/chatSocket.js';
 import { formatDate } from '../../utils/formatters.js';
@@ -26,32 +25,48 @@ export const ConversationsListScreen = ({ navigation }) => {
   const currentLocality = useSelector(
     (state) => state.locality.currentLocality || state.locality.selectedLocality || state.auth.user?.locality
   );
+  const localityId = currentLocality?._id || currentLocality;
 
   const [conversations, setConversations] = useState([]);
+  const [activeVerifiedMembers, setActiveVerifiedMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeLocalityMembers, setActiveLocalityMembers] = useState(0);
 
-  const fetchConversations = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     try {
-      const res = await chatApi.getDirectConversations();
-      const data = res?.data?.data || res?.data || res;
-      setConversations(Array.isArray(data?.conversations) ? data.conversations : []);
+      const [convRes, membersRes] = await Promise.all([
+        chatApi.getDirectConversations().catch(() => null),
+        localityId ? chatApi.getLocalityMembers(localityId).catch(() => null) : Promise.resolve(null)
+      ]);
+
+      const convData = convRes?.data?.data || convRes?.data || convRes;
+      setConversations(Array.isArray(convData?.conversations) ? convData.conversations : []);
+
+      const memData = membersRes?.data?.data || membersRes?.data || membersRes;
+      const allMembers = Array.isArray(memData?.members) ? memData.members : [];
+      const activeList = allMembers.filter(
+        (m) =>
+          String(m._id) !== String(currentUser?._id) &&
+          m.verificationStatus === 'VERIFIED' &&
+          (m.isOnline || m.locationSharing?.isEnabled)
+      );
+      setActiveVerifiedMembers(activeList);
     } catch (err) {
       console.warn('[ConversationsListScreen] Fetch error:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [localityId, currentUser?._id]);
 
   useEffect(() => {
-    fetchConversations();
+    fetchData();
     const unsubscribeFocus = navigation.addListener('focus', () => {
-      fetchConversations();
+      fetchData();
     });
     return unsubscribeFocus;
-  }, [fetchConversations, navigation]);
+  }, [fetchData, navigation]);
 
   useEffect(() => {
     chatSocket.connect();
@@ -60,11 +75,12 @@ export const ConversationsListScreen = ({ navigation }) => {
       if (data?.activeMemberCount !== undefined) {
         setActiveLocalityMembers(data.activeMemberCount);
       }
+      fetchData();
     });
 
-    const unsubDirectMsg = chatSocket.on('receive_direct_message', () => fetchConversations());
-    const unsubSentMsg = chatSocket.on('direct_message_sent', () => fetchConversations());
-    const unsubRead = chatSocket.on('direct_messages_read', () => fetchConversations());
+    const unsubDirectMsg = chatSocket.on('receive_direct_message', () => fetchData());
+    const unsubSentMsg = chatSocket.on('direct_message_sent', () => fetchData());
+    const unsubRead = chatSocket.on('direct_messages_read', () => fetchData());
 
     return () => {
       unsubLocalityPresence();
@@ -72,19 +88,18 @@ export const ConversationsListScreen = ({ navigation }) => {
       unsubSentMsg();
       unsubRead();
     };
-  }, [fetchConversations]);
+  }, [fetchData]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchConversations();
+    fetchData();
   };
 
   const handleOpenLocalityChat = () => navigation.navigate('DiscussionThreads');
   const handleOpenMembersDirectory = () => navigation.navigate('GroupMembers');
 
-  const handleOpenDirectChat = (conv) => {
-    const peer = conv.user;
-    if (!peer) return;
+  const handleOpenDirectChatWithPeer = (peer) => {
+    if (!peer?._id) return;
     navigation.navigate('DirectChat', {
       recipientId: peer._id,
       recipientName: peer.fullName,
@@ -99,7 +114,7 @@ export const ConversationsListScreen = ({ navigation }) => {
     const isUnread = item.unreadCount > 0;
 
     return (
-      <TouchableOpacity activeOpacity={0.75} onPress={() => handleOpenDirectChat(item)}>
+      <TouchableOpacity activeOpacity={0.75} onPress={() => handleOpenDirectChatWithPeer(peer)}>
         <AppCard
           style={[
             styles.convCard,
@@ -179,6 +194,84 @@ export const ConversationsListScreen = ({ navigation }) => {
     );
   };
 
+  const renderOnlineMembersSection = () => (
+    <View style={styles.onlineSection}>
+      <View style={styles.onlineHeaderRow}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={[styles.greenDot, { backgroundColor: colors.success }]} />
+          <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '700' }]}>
+            Active & Online Verified Members
+          </Text>
+        </View>
+        <TouchableOpacity onPress={handleOpenMembersDirectory}>
+          <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '700' }}>All Members ›</Text>
+        </TouchableOpacity>
+      </View>
+
+      {activeVerifiedMembers.length > 0 ? (
+        activeVerifiedMembers.map((member) => (
+          <TouchableOpacity
+            key={member._id}
+            activeOpacity={0.8}
+            onPress={() => handleOpenDirectChatWithPeer(member)}
+          >
+            <AppCard style={[styles.onlineMemberCard, { borderColor: colors.success + '44' }]}>
+              <View style={styles.convRow}>
+                <View style={{ position: 'relative' }}>
+                  <LinearGradient
+                    colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                    style={styles.onlineAvatar}
+                  >
+                    <Text style={styles.onlineAvatarText}>
+                      {member.fullName ? member.fullName[0].toUpperCase() : '?'}
+                    </Text>
+                  </LinearGradient>
+                  <View style={[styles.avatarOnlineDot, { backgroundColor: colors.success, borderColor: colors.surface }]} />
+                </View>
+
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '700' }]} numberOfLines={1}>
+                      {member.fullName}
+                    </Text>
+                    <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
+                  </View>
+                  <Text style={[typography.caption, { color: colors.success, marginTop: 2, fontWeight: '600' }]}>
+                    {member.isOnline ? 'Online Now' : 'Active Live GPS'} •{' '}
+                    {member.role === 'POLICE_ADMIN'
+                      ? 'Police Admin'
+                      : member.role === 'MODERATOR'
+                      ? 'Moderator'
+                      : 'Verified Neighbor'}
+                  </Text>
+                </View>
+
+                <View style={[styles.messageNowBtn, { backgroundColor: colors.primary }]}>
+                  <Ionicons name="chatbubble-outline" size={13} color="#FFFFFF" style={{ marginRight: 4 }} />
+                  <Text style={styles.messageNowText}>Chat</Text>
+                </View>
+              </View>
+            </AppCard>
+          </TouchableOpacity>
+        ))
+      ) : (
+        <AppCard style={styles.noOnlineCard}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Ionicons name="radio-outline" size={20} color={colors.textMuted} style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={[typography.subtitle, { color: colors.textPrimary, fontSize: 13 }]}>
+                No Verified Neighbors Currently Online
+              </Text>
+              <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+                Verified neighbors who are online or sharing live location appear here automatically.
+              </Text>
+            </View>
+          </View>
+        </AppCard>
+      )}
+    </View>
+  );
+
   return (
     <AppBackground>
       <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -215,7 +308,11 @@ export const ConversationsListScreen = ({ navigation }) => {
                     >
                       <View style={[styles.greenDot, { backgroundColor: colors.success }]} />
                       <Text style={[styles.livePresenceText, { color: colors.success }]}>
-                        {activeLocalityMembers > 0 ? `${activeLocalityMembers} Online` : 'Active'}
+                        {activeVerifiedMembers.length > 0
+                          ? `${activeVerifiedMembers.length} Online`
+                          : activeLocalityMembers > 0
+                          ? `${activeLocalityMembers} Online`
+                          : 'Active'}
                       </Text>
                     </View>
                   </View>
@@ -253,7 +350,6 @@ export const ConversationsListScreen = ({ navigation }) => {
             </LinearGradient>
           </TouchableOpacity>
 
-          {/* Clean Themed Shortcuts Row */}
           <View style={styles.shortcutsRow}>
             <TouchableOpacity
               style={[styles.shortcutBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -288,7 +384,7 @@ export const ConversationsListScreen = ({ navigation }) => {
         </View>
 
         {loading ? (
-          <LoadingIndicator message="Loading direct chats..." />
+          <LoadingIndicator message="Loading direct chats & online members..." />
         ) : (
           <FlatList
             data={conversations}
@@ -296,15 +392,8 @@ export const ConversationsListScreen = ({ navigation }) => {
             renderItem={renderConversationItem}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListEmptyComponent={
-              <EmptyState
-                icon="💬"
-                title="No Direct Messages Yet"
-                description="Start a secure 1-to-1 chat with a verified neighbor, moderator, or police responder."
-                actionLabel="Browse Verified Members"
-                onAction={handleOpenMembersDirectory}
-              />
-            }
+            ListFooterComponent={conversations.length > 0 ? renderOnlineMembersSection() : null}
+            ListEmptyComponent={renderOnlineMembersSection()}
           />
         )}
       </SafeAreaView>
@@ -337,10 +426,10 @@ const styles = StyleSheet.create({
     borderWidth: 1
   },
   greenDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 5
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    marginRight: 6
   },
   livePresenceText: {
     fontSize: 10,
@@ -421,7 +510,51 @@ const styles = StyleSheet.create({
     minWidth: 20,
     alignItems: 'center'
   },
-  unreadBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' }
+  unreadBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
+  onlineSection: {
+    marginTop: 6
+  },
+  onlineHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10
+  },
+  onlineMemberCard: {
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 8
+  },
+  onlineAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  onlineAvatarText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  avatarOnlineDot: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2
+  },
+  messageNowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10
+  },
+  messageNowText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  noOnlineCard: {
+    padding: 14,
+    borderRadius: 16
+  }
 });
 
 export default ConversationsListScreen;

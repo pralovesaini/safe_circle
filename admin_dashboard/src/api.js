@@ -93,8 +93,8 @@ export const api = {
     const res = await adminApi.post(`/sos/${id}/respond`, { notes });
     return res.data;
   },
-  sendSosMessage: async (id, message) => {
-    const res = await adminApi.post(`/sos/${id}/messages`, { message });
+  sendSosMessage: async (id, text) => {
+    const res = await adminApi.post(`/sos/${id}/messages`, { text });
     return res.data;
   },
   closeSosAlert: async (id, notes = 'Resolved by Police / Moderator Console') => {

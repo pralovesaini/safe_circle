@@ -261,7 +261,22 @@ export class SosService {
 
       io.to(`sos:${alert._id}`).emit('sos_message', {
         ...sysMsg.toObject(),
-        sender: { _id: user._id, fullName: user.fullName }
+        sender: { _id: user._id, fullName: user.fullName, role: user.role }
+      });
+      io.to(`user:${alert.sender}`).emit('sos_message', {
+        ...sysMsg.toObject(),
+        sender: { _id: user._id, fullName: user.fullName, role: user.role }
+      });
+
+      const { notificationService } = await import('./notification.service.js');
+      notificationService.createAndEmit({
+        recipient: alert.sender,
+        actor: user._id,
+        type: 'SOS',
+        priority: 'HIGH',
+        title: `Responder Dispatched (${user.role === 'POLICE_ADMIN' ? 'Police' : 'Responder'})`,
+        body: `${user.fullName || 'Authority responder'} has acknowledged your SOS and is responding.`,
+        data: { alertId: String(alert._id) }
       });
     }
 
@@ -348,6 +363,21 @@ export class SosService {
     const io = getIO();
     if (io) {
       io.to(`sos:${alert._id}`).emit('sos_message', populated);
+      io.to(`user:${alert.sender}`).emit('sos_message', populated);
+      io.to('staff_sos_monitor').emit('sos_message', populated);
+
+      if (!isSender) {
+        const { notificationService } = await import('./notification.service.js');
+        notificationService.createAndEmit({
+          recipient: alert.sender,
+          actor: user._id,
+          type: 'SOS',
+          priority: 'HIGH',
+          title: `${user.role === 'POLICE_ADMIN' ? 'Police Message' : 'SOS Responder Message'} from ${user.fullName || 'Responder'}`,
+          body: text.trim().slice(0, 140),
+          data: { alertId: String(alert._id) }
+        });
+      }
     }
 
     return populated;
