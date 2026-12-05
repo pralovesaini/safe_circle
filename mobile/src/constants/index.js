@@ -19,6 +19,9 @@ const getBackendHost = () => {
     const host = window.location.hostname || 'localhost';
     return `http://${host}:8000`;
   }
+  if (process.env.EXPO_PUBLIC_API_URL && /^https:\/\//i.test(process.env.EXPO_PUBLIC_API_URL)) {
+    return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
+  }
   if (!Device.isDevice) {
     if (Platform.OS === 'android') {
       return 'http://10.0.2.2:8000';

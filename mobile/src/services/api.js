@@ -23,7 +23,7 @@ export const getCurrentServerUrl = () => runtimeServerUrl;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 25000,
+  timeout: 65000,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -46,7 +46,7 @@ export const loadSavedServerUrl = async () => {
 
 export const testServerHealth = async (candidateUrl) => {
   const normalized = normalizeServerUrl(candidateUrl);
-  const res = await axios.get(`${normalized}/api/v1/health`, { timeout: 6000 });
+  const res = await axios.get(`${normalized}/api/v1/health`, { timeout: 65000 });
   return { serverUrl: normalized, data: res.data };
 };
 
