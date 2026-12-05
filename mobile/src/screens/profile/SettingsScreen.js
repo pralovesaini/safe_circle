@@ -16,17 +16,20 @@ import { AppCard } from '../../components/AppCard.js';
 import { ServerConnectionModal } from '../../components/ServerConnectionModal.js';
 import { getCurrentServerUrl } from '../../services/api.js';
 import secureStorage from '../../services/secureStorage.js';
+import notificationService, { NOTIF_PREF_KEY } from '../../services/notificationService.js';
 import { STORAGE_KEYS } from '../../constants';
 
 export const SettingsScreen = () => {
   const { colors, typography, spacing, isDark, toggleTheme } = useTheme();
 
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [volunteerOptIn, setVolunteerOptIn] = useState(false);
   const [fuzzedLocationOnly, setFuzzedLocationOnly] = useState(true);
   const [serverModalVisible, setServerModalVisible] = useState(false);
   const [serverUrl, setServerUrl] = useState(getCurrentServerUrl());
 
   useEffect(() => {
+    notificationService.isPreferenceEnabled().then(setNotificationsEnabled).catch(() => {});
     secureStorage.getItem(STORAGE_KEYS.COORDINATE_FUZZING).then((val) => {
       if (typeof val === 'boolean') setFuzzedLocationOnly(val);
     }).catch(() => {});
@@ -34,6 +37,14 @@ export const SettingsScreen = () => {
       if (typeof val === 'boolean') setVolunteerOptIn(val);
     }).catch(() => {});
   }, []);
+
+  const handleToggleNotifications = async (next) => {
+    if (next) {
+      await notificationService.requestPermissionIfNeeded();
+    }
+    setNotificationsEnabled(next);
+    await secureStorage.setItem(NOTIF_PREF_KEY, next).catch(() => {});
+  };
 
   const handleToggleFuzzing = async (next) => {
     setFuzzedLocationOnly(next);
@@ -108,6 +119,25 @@ export const SettingsScreen = () => {
                 value={fuzzedLocationOnly}
                 onValueChange={handleToggleFuzzing}
                 trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={[typography.body, { color: colors.textPrimary }]}>
+                  Emergency & Report Notifications
+                </Text>
+                <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+                  Show real-time alerts for SOS, report actions & bulletins.
+                </Text>
+              </View>
+              <Switch
+                value={notificationsEnabled}
+                onValueChange={handleToggleNotifications}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor="#FFFFFF"
               />
             </View>
 

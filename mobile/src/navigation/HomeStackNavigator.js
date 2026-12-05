@@ -9,6 +9,7 @@ import HelpRequestsScreen from '../screens/help/HelpRequestsScreen.js';
 import HelpRequestDetailsScreen from '../screens/help/HelpRequestDetailsScreen.js';
 import SOSScreen from '../screens/sos/SOSScreen.js';
 import MapScreen from '../screens/map/MapScreen.js';
+import NotificationsScreen from '../screens/notifications/NotificationsScreen.js';
 import { useTheme } from '../theme/ThemeContext.js';
 
 const Stack = createNativeStackNavigator();
@@ -69,6 +70,11 @@ export const HomeStackNavigator = () => {
         name="SOS"
         component={SOSScreen}
         options={{ title: 'Emergency SOS', headerTintColor: colors.emergency }}
+      />
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{ title: 'Notifications Center' }}
       />
     </Stack.Navigator>
   );

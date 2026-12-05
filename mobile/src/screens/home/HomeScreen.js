@@ -31,7 +31,7 @@ export const HomeScreen = ({ navigation }) => {
   );
   const liveGpsLocation = useSelector((state) => state.locality.liveGpsLocation);
   const isSharingLocation = useSelector((state) => state.sos.isSharingLocation) || false;
-  const { notices } = useSelector((state) => state.notifications);
+  const { notices, unreadCount } = useSelector((state) => state.notifications);
   const { reports } = useSelector((state) => state.reports);
 
   const [detectingGps, setDetectingGps] = useState(false);
@@ -170,13 +170,17 @@ export const HomeScreen = ({ navigation }) => {
             </View>
 
             <TouchableOpacity
-              onPress={() => navigation.navigate('CommunityTab', { screen: 'NoticeBoard', initial: false })}
+              onPress={() => navigation.navigate('Notifications')}
               style={[styles.bellBtn, { backgroundColor: colors.primaryLight, borderColor: colors.border }]}
-              accessibilityLabel="Safety notices and alerts"
+              accessibilityLabel="Notifications center"
             >
               <Ionicons name="notifications" size={20} color={colors.primary} />
-              {notices?.length > 0 && (
-                <View style={[styles.bellDot, { backgroundColor: colors.emergency }]} />
+              {(unreadCount > 0 || notices?.length > 0) && (
+                <View style={[styles.bellBadge, { backgroundColor: colors.emergency }]}>
+                  <Text style={styles.bellBadgeText}>
+                    {unreadCount > 0 ? (unreadCount > 9 ? '9+' : unreadCount) : notices.length}
+                  </Text>
+                </View>
               )}
             </TouchableOpacity>
           </View>
@@ -470,6 +474,22 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  bellBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800'
   },
   localityChipRow: {
     flexDirection: 'row',

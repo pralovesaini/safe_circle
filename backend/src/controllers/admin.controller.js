@@ -696,13 +696,32 @@ export const updateReportStatus = async (req, res, next) => {
 
     try {
       const io = getIO();
-      if (io && report.locality) {
-        io.to(`locality_${report.locality}`).emit('report_status_updated', {
-          report: populated
-        });
+      if (io) {
+        if (report.locality) {
+          io.to(`locality:${report.locality}`).emit('report_status_updated', { report: populated });
+        }
+        if (report.user) {
+          io.to(`user:${report.user}`).emit('report_status_updated', { report: populated });
+        }
       }
+      const { notificationService } = await import('../services/notification.service.js');
+      const statusLabel = targetStatus === 'COMMUNITY_VERIFIED' ? 'VERIFIED' : targetStatus.replace(/_/g, ' ');
+      await notificationService.createAndEmit({
+        recipient: report.user || null,
+        locality: report.user ? null : report.locality,
+        actor: reviewer._id,
+        type: 'REPORT_UPDATE',
+        priority: targetStatus === 'RESOLVED' ? 'HIGH' : 'NORMAL',
+        title: `Report ${statusLabel}: ${report.category}`,
+        body: `${cleanAction}${cleanNotes ? ` — ${cleanNotes}` : ''}`,
+        data: {
+          reportId: String(report._id),
+          status: targetStatus,
+          actionTaken: cleanAction
+        }
+      });
     } catch (e) {
-      // Non-blocking socket broadcast
+      // Non-blocking socket/notification broadcast
     }
 
     res.status(200).json({

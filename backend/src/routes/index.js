@@ -13,6 +13,7 @@ import rbacRoutes from './rbac.routes.js';
 import adminRoutes from './admin.routes.js';
 import helpRequestRoutes from './helpRequest.routes.js';
 import healthRoutes from './health.routes.js';
+import notificationRoutes from './notification.routes.js';
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use('/help-requests', helpRequestRoutes);
 router.use('/rbac', rbacRoutes);
 router.use('/admin', adminRoutes);
 router.use('/health', healthRoutes);
+router.use('/notifications', notificationRoutes);
 
 export default router;

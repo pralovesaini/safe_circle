@@ -149,10 +149,22 @@ export class SosService {
       };
 
       io.to(`locality:${locality._id}`).emit('sos_created', publicAlert);
+      io.to(`locality:${locality._id}`).emit('sos_emergency_broadcast', publicAlert);
       io.to(`locality:${locality._id}`).emit('sos_notification', {
         sosId: alert._id,
         message: defaultMessage,
         approximateLocation: alert.approximateLocation
+      });
+
+      const { notificationService } = await import('./notification.service.js');
+      notificationService.createAndEmit({
+        locality: locality._id,
+        actor: user._id,
+        type: 'SOS',
+        priority: 'HIGH',
+        title: `EMERGENCY SOS: ${String(emergencyType || 'ASSISTANCE').replace(/_/g, ' ')}`,
+        body: `${user.fullName || 'A neighbor'} needs urgent assistance near ${approximateLocation.address || locality.name}.`,
+        data: { alertId: String(alert._id), localityId: String(locality._id), emergencyType }
       });
 
       // Exact location broadcast to Moderator and Police Admin live map room

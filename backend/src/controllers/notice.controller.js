@@ -64,6 +64,24 @@ export const createNotice = async (req, res, next) => {
       .populate('author', 'fullName role')
       .populate('locality', 'name areaCode');
 
+    try {
+      const { getIO } = await import('../services/socket.service.js');
+      const { notificationService } = await import('../services/notification.service.js');
+      const io = getIO();
+      if (io) {
+        io.to(`locality:${noticeLocality}`).emit('notice_created', { notice: populated });
+      }
+      await notificationService.createAndEmit({
+        locality: noticeLocality,
+        actor: user._id,
+        type: 'BULLETIN',
+        priority: 'HIGH',
+        title: `Safety Bulletin: ${title}`,
+        body: content,
+        data: { noticeId: String(notice._id), localityId: String(noticeLocality) }
+      });
+    } catch (e) {}
+
     res.status(201).json({
       success: true,
       data: { notice: populated }

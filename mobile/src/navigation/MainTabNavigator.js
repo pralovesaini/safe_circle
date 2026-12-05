@@ -9,6 +9,7 @@ import CommunityStackNavigator from './CommunityStackNavigator.js';
 import ProfileStackNavigator from './ProfileStackNavigator.js';
 import MapStackNavigator from './MapStackNavigator.js';
 import SOSScreen from '../screens/sos/SOSScreen.js';
+import GlobalNotificationBridge from '../components/GlobalNotificationBridge.js';
 import { useTheme } from '../theme/ThemeContext.js';
 
 const Tab = createBottomTabNavigator();
@@ -36,8 +37,9 @@ export const MainTabNavigator = () => {
   );
 
   return (
-    <Tab.Navigator
-      screenOptions={{
+    <View style={{ flex: 1 }}>
+      <Tab.Navigator
+        screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
@@ -109,7 +111,9 @@ export const MainTabNavigator = () => {
           tabBarIcon: ({ focused, color }) => renderIcon(focused, 'settings', 'settings-outline', color)
         }}
       />
-    </Tab.Navigator>
+      </Tab.Navigator>
+      <GlobalNotificationBridge />
+    </View>
   );
 };
 

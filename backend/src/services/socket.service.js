@@ -410,6 +410,24 @@ export const initSocketServer = (httpServer) => {
         io.to(`user:${recipientId}`).emit('receive_direct_message', populated);
         io.to(`user:${user._id}`).emit('direct_message_sent', populated);
 
+        try {
+          const { notificationService } = await import('./notification.service.js');
+          notificationService.createAndEmit({
+            recipient: recipientId,
+            actor: user._id,
+            type: 'MESSAGE',
+            priority: 'NORMAL',
+            title: `New message from ${user.fullName || 'Neighbor'}`,
+            body: text.trim().slice(0, 140),
+            data: {
+              senderId: String(user._id),
+              senderName: user.fullName,
+              senderRole: user.role,
+              senderVerification: user.verificationStatus
+            }
+          });
+        } catch (e) {}
+
         callback({ success: true, message: populated });
       } catch (err) {
         callback({ success: false, error: err.message });

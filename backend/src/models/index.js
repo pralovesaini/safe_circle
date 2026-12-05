@@ -13,4 +13,5 @@ export { SosAlert } from './sosAlert.model.js';
 export { SosMessage } from './sosMessage.model.js';
 export { PoliceStation } from './policeStation.model.js';
 export { DirectMessage } from './directMessage.model.js';
+export { Notification } from './notification.model.js';
 

@@ -215,6 +215,21 @@ export const verifyReport = async (req, res, next) => {
       });
 
       await report.save();
+
+      if (report.user && String(report.user) !== reqUserId) {
+        try {
+          const { notificationService } = await import('../services/notification.service.js');
+          notificationService.createAndEmit({
+            recipient: report.user,
+            actor: user._id,
+            type: 'REPORT_UPDATE',
+            priority: 'NORMAL',
+            title: `Report Verified (${report.verificationCount})`,
+            body: `${user.fullName || 'A verified neighbor'} confirmed your ${report.category} report.`,
+            data: { reportId: String(report._id), status: report.reportStatus }
+          });
+        } catch (e) {}
+      }
     }
 
     const populated = await Report.findById(report._id)

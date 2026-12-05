@@ -60,7 +60,11 @@ class ChatSocketService {
       'sos_emergency_broadcast',
       'sos_created',
       'sos_staff_created',
-      'sos_status_updated'
+      'sos_status_updated',
+      'sos_notification',
+      'report_status_updated',
+      'notice_created',
+      'new_notification'
     ];
 
     events.forEach((event) => {

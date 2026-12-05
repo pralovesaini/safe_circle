@@ -5,187 +5,131 @@ import {
   View,
   Text,
   FlatList,
+  ScrollView,
   TouchableOpacity,
   RefreshControl
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSelector, useDispatch } from 'react-redux';
 import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
 import { AppCard } from '../../components/AppCard.js';
-import { LoadingIndicator } from '../../components/LoadingIndicator.js';
 import { EmptyState } from '../../components/EmptyState.js';
-import { noticeApi } from '../../services/noticeApi.js';
-import { sosApi } from '../../services/sosApi.js';
-import chatSocket from '../../services/chatSocket.js';
 import { formatDate } from '../../utils/formatters.js';
+import {
+  fetchNotifications,
+  markNotificationReadThunk,
+  markAllNotificationsReadThunk
+} from '../../redux/slices/notificationsSlice.js';
+
+const FILTER_OPTIONS = [
+  { id: 'ALL', label: 'All' },
+  { id: 'SOS', label: 'SOS' },
+  { id: 'REPORT_UPDATE', label: 'Reports' },
+  { id: 'BULLETIN', label: 'Bulletins' },
+  { id: 'MESSAGE', label: 'Messages' }
+];
 
 export const NotificationsScreen = ({ navigation }) => {
   const { colors, typography, spacing } = useTheme();
-  const currentUser = useSelector((state) => state.auth.user);
+  const dispatch = useDispatch();
 
-  const [notifications, setNotifications] = useState([]);
-  const [filter, setFilter] = useState('ALL'); // ALL, SOS, MESSAGES, BULLETINS
+  const { items, unreadCount, isLoading } = useSelector((state) => state.notifications);
+  const localityId = useSelector(
+    (state) =>
+      state.locality.selectedLocality?._id ||
+      state.locality.currentLocality?._id ||
+      state.auth.user?.locality?._id ||
+      state.auth.user?.locality
+  );
+
+  const [filter, setFilter] = useState('ALL');
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadLiveNotifications = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     try {
-      const items = [];
-      const localityId = currentUser?.locality?._id || currentUser?.locality;
-
-      const [activeSos, noticesRes] = await Promise.all([
-        sosApi.getActiveSosAlerts().catch(() => []),
-        localityId ? noticeApi.getNotices(localityId).catch(() => null) : Promise.resolve(null)
-      ]);
-
-      if (Array.isArray(activeSos)) {
-        activeSos.forEach((alert) => {
-          items.push({
-            id: `sos_${alert._id || alert.id}`,
-            type: 'SOS',
-            title: `🚨 EMERGENCY SOS: ${alert.emergencyType || 'Assistance Needed'}`,
-            body:
-              alert.defaultMessage ||
-              `Emergency reported near ${alert.approximateLocation?.address || 'your locality'}.`,
-            createdAt: alert.createdAt || new Date(),
-            data: alert,
-            isRead: false
-          });
-        });
-      }
-
-      const notices = noticesRes?.data?.notices || noticesRes?.notices || [];
-      if (Array.isArray(notices)) {
-        notices.forEach((n) => {
-          items.push({
-            id: `notice_${n._id}`,
-            type: 'BULLETIN',
-            title: `📢 ${n.title || 'Safety Bulletin'}`,
-            body: n.content || '',
-            createdAt: n.createdAt || new Date(),
-            data: n,
-            isRead: true
-          });
-        });
-      }
-
-      items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      setNotifications(items);
+      await dispatch(fetchNotifications({ locality: localityId })).unwrap();
     } catch (e) {
-      // Non-blocking
+      // Non-blocking fallback
     } finally {
       setRefreshing(false);
     }
-  }, [currentUser]);
+  }, [dispatch, localityId]);
 
-  // Load real backend notices/SOS alerts + attach socket listeners
   useEffect(() => {
-    loadLiveNotifications();
-    const unsubSos = chatSocket.on('sos_emergency_broadcast', (alert) => {
-      const newNotif = {
-        id: `sos_${alert._id || Date.now()}`,
-        type: 'SOS',
-        title: `🚨 EMERGENCY SOS: ${alert.emergencyType || 'Assistance Needed'}`,
-        body: `Emergency reported at ${alert.approximateLocation?.address || 'nearby location'}. Please stand by to respond.`,
-        createdAt: new Date(),
-        data: alert,
-        isRead: false
-      };
-      setNotifications((prev) => [newNotif, ...prev]);
-    });
+    loadAll();
+    const unsub = navigation?.addListener?.('focus', loadAll);
+    return unsub;
+  }, [loadAll, navigation]);
 
-    const unsubDirectMsg = chatSocket.on('receive_direct_message', (msg) => {
-      const newNotif = {
-        id: `msg_${msg._id || Date.now()}`,
-        type: 'MESSAGE',
-        title: `💬 New Message from ${msg.sender?.fullName || 'Neighbor'}`,
-        body: msg.text,
-        createdAt: new Date(),
-        data: msg,
-        isRead: false
-      };
-      setNotifications((prev) => [newNotif, ...prev]);
-    });
-
-    const unsubAnnouncement = chatSocket.on('group_announcement', (ann) => {
-      const newNotif = {
-        id: `ann_${ann._id || Date.now()}`,
-        type: 'BULLETIN',
-        title: '📢 Safety Bulletin Announcement',
-        body: ann.text,
-        createdAt: new Date(),
-        data: ann,
-        isRead: false
-      };
-      setNotifications((prev) => [newNotif, ...prev]);
-    });
-
-    return () => {
-      unsubSos();
-      unsubDirectMsg();
-      unsubAnnouncement();
-    };
-  }, [loadLiveNotifications]);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadLiveNotifications();
-  };
-
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  const handleMarkAllRead = () => {
+    dispatch(markAllNotificationsReadThunk());
   };
 
   const handleNotificationPress = (notif) => {
-    // Mark as read
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
-    );
+    if (!notif.isRead) {
+      dispatch(markNotificationReadThunk(notif.id || notif._id));
+    }
 
+    const d = notif.data || {};
     switch (notif.type) {
       case 'SOS':
-        navigation.navigate('SOSTab', { alertId: notif.data?._id || notif.data?.id });
+        navigation.navigate('SOSTab', { alertId: d.alertId || d._id });
+        break;
+      case 'REPORT_UPDATE':
+        if (d.reportId) {
+          navigation.navigate('ReportsTab', {
+            screen: 'ReportDetails',
+            initial: false,
+            params: { report: { _id: d.reportId } }
+          });
+        } else {
+          navigation.navigate('ReportsTab');
+        }
         break;
       case 'MESSAGE':
-        if (notif.data?.sender?._id) {
-          navigation.navigate('DirectChat', {
-            recipientId: notif.data.sender._id,
-            recipientName: notif.data.sender.fullName,
-            recipientRole: notif.data.sender.role,
-            recipientVerification: notif.data.sender.verificationStatus
+        if (d.senderId) {
+          navigation.navigate('CommunityTab', {
+            screen: 'DirectChat',
+            initial: false,
+            params: {
+              recipientId: d.senderId,
+              recipientName: d.senderName || 'Neighbor',
+              recipientRole: d.senderRole || 'CITIZEN',
+              recipientVerification: d.senderVerification || 'UNVERIFIED'
+            }
           });
+        } else {
+          navigation.navigate('CommunityTab');
         }
         break;
       case 'BULLETIN':
-        navigation.navigate('NoticeBoard');
+        navigation.navigate('CommunityTab', { screen: 'NoticeBoard', initial: false });
         break;
       default:
         break;
     }
   };
 
-  const filteredNotifs = notifications.filter((n) => {
-    if (filter === 'ALL') return true;
-    if (filter === 'SOS') return n.type === 'SOS';
-    if (filter === 'MESSAGES') return n.type === 'MESSAGE';
-    if (filter === 'BULLETINS') return n.type === 'BULLETIN';
-    return true;
-  });
+  const filteredNotifs = items.filter((n) => (filter === 'ALL' ? true : n.type === filter));
 
-  const getNotifStyle = (type) => {
+  const getNotifTheme = (type) => {
     switch (type) {
       case 'SOS':
-        return { bg: '#FEF2F2', border: '#DC2626', icon: '🚨', titleColor: '#DC2626' };
+        return { bg: colors.emergencyBg, border: colors.emergency, icon: 'warning', color: colors.emergency };
+      case 'REPORT_UPDATE':
+        return { bg: colors.successBg, border: colors.success, icon: 'shield-checkmark', color: colors.success };
       case 'MESSAGE':
-        return { bg: '#EFF6FF', border: '#3B82F6', icon: '💬', titleColor: '#1E40AF' };
+        return { bg: colors.infoBg, border: colors.info, icon: 'chatbubble-ellipses', color: colors.info };
       case 'BULLETIN':
-        return { bg: '#FFFBEB', border: '#F59E0B', icon: '📢', titleColor: '#B45309' };
+        return { bg: colors.warningBg, border: colors.warning, icon: 'megaphone', color: colors.warning };
       default:
-        return { bg: '#F8FAFC', border: '#CBD5E1', icon: '🔔', titleColor: '#334155' };
+        return { bg: colors.primaryLight, border: colors.primary, icon: 'notifications', color: colors.primary };
     }
   };
 
   const renderItem = ({ item }) => {
-    const styleInfo = getNotifStyle(item.type);
+    const themeInfo = getNotifTheme(item.type);
 
     return (
       <TouchableOpacity activeOpacity={0.8} onPress={() => handleNotificationPress(item)}>
@@ -193,46 +137,45 @@ export const NotificationsScreen = ({ navigation }) => {
           style={[
             styles.notifCard,
             {
-              backgroundColor: item.isRead ? colors.surface : styleInfo.bg,
-              borderColor: item.isRead ? colors.border : styleInfo.border
+              backgroundColor: item.isRead ? colors.surface : colors.surfaceElevated || colors.surface,
+              borderColor: item.isRead ? colors.border : themeInfo.border + '99'
             }
           ]}
         >
           <View style={styles.notifRow}>
-            <View style={styles.iconBox}>
-              <Text style={{ fontSize: 22 }}>{styleInfo.icon}</Text>
+            <View style={[styles.iconBox, { backgroundColor: themeInfo.bg }]}>
+              <Ionicons name={themeInfo.icon} size={20} color={themeInfo.color} />
             </View>
 
-            <View style={{ flex: 1, marginLeft: 10 }}>
+            <View style={{ flex: 1, marginLeft: 12 }}>
               <View style={styles.cardHeader}>
                 <Text
                   style={[
                     typography.subtitle,
                     {
-                      color: item.isRead ? colors.textPrimary : styleInfo.titleColor,
-                      fontWeight: item.isRead ? '600' : '800'
+                      color: item.isRead ? colors.textPrimary : themeInfo.color,
+                      fontWeight: item.isRead ? '600' : '800',
+                      flex: 1,
+                      marginRight: 8
                     }
                   ]}
                   numberOfLines={1}
                 >
                   {item.title}
                 </Text>
-                {!item.isRead && <View style={styles.unreadDot} />}
+                {!item.isRead && <View style={[styles.unreadDot, { backgroundColor: themeInfo.color }]} />}
               </View>
 
-              <Text
-                style={[
-                  typography.caption,
-                  { color: colors.textSecondary, marginTop: 4, lineHeight: 18 }
-                ]}
-              >
+              <Text style={[typography.bodySmall, { color: colors.textSecondary, marginTop: 3, lineHeight: 18 }]} numberOfLines={2}>
                 {item.body}
               </Text>
 
-              <Text style={[typography.caption, { color: colors.textMuted, fontSize: 10, marginTop: 6 }]}>
+              <Text style={[typography.caption, { color: colors.textMuted, marginTop: 6, fontSize: 11 }]}>
                 {formatDate(item.createdAt)}
               </Text>
             </View>
+
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={{ marginLeft: 6 }} />
           </View>
         </AppCard>
       </TouchableOpacity>
@@ -242,102 +185,117 @@ export const NotificationsScreen = ({ navigation }) => {
   return (
     <AppBackground>
       <SafeAreaView style={styles.container} edges={['bottom']}>
-      {/* Header and Filter Row */}
-      <View style={[styles.headerBox, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <View style={styles.titleRow}>
-          <Text style={[typography.h2, { color: colors.textPrimary }]}>Notifications</Text>
-          <TouchableOpacity onPress={markAllAsRead}>
-            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '700' }}>
-              Mark All Read
+        <View style={[styles.headerRow, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <View>
+            <Text style={[typography.h3, { color: colors.textPrimary }]}>Notifications</Text>
+            <Text style={[typography.caption, { color: colors.textSecondary }]}>
+              {unreadCount > 0 ? `${unreadCount} unread alert${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
             </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.filterRow}>
-          {[
-            { key: 'ALL', label: 'All' },
-            { key: 'SOS', label: '🚨 SOS' },
-            { key: 'MESSAGES', label: '💬 Messages' },
-            { key: 'BULLETINS', label: '📢 Bulletins' }
-          ].map((tab) => (
-            <TouchableOpacity
-              key={tab.key}
-              style={[
-                styles.filterPill,
-                filter === tab.key && { backgroundColor: colors.primary }
-              ]}
-              onPress={() => setFilter(tab.key)}
-            >
-              <Text style={[styles.filterText, filter === tab.key && { color: '#FFFFFF' }]}>
-                {tab.label}
-              </Text>
+          </View>
+          {unreadCount > 0 && (
+            <TouchableOpacity onPress={handleMarkAllRead} style={[styles.markBtn, { backgroundColor: colors.primaryLight }]}>
+              <Ionicons name="checkmark-done" size={14} color={colors.primary} style={{ marginRight: 5 }} />
+              <Text style={[styles.markBtnText, { color: colors.primary }]}>Mark all read</Text>
             </TouchableOpacity>
-          ))}
+          )}
         </View>
-      </View>
 
-      <FlatList
-        data={filteredNotifs}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        ListEmptyComponent={
-          <EmptyState
-            title="No Notifications"
-            description="You are all caught up with your emergency alerts and community notifications."
-          />
-        }
-      />
-    </SafeAreaView>
+        <View style={[styles.filterBarWrapper, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterBar}>
+            {FILTER_OPTIONS.map((f) => {
+              const active = filter === f.id;
+              return (
+                <TouchableOpacity
+                  key={f.id}
+                  style={[
+                    styles.filterPill,
+                    {
+                      backgroundColor: active ? colors.primary : colors.surfaceSecondary,
+                      borderColor: active ? colors.primary : colors.border
+                    }
+                  ]}
+                  onPress={() => setFilter(f.id)}
+                >
+                  <Text style={[styles.filterText, { color: active ? '#FFFFFF' : colors.textSecondary }]}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        <FlatList
+          data={filteredNotifs}
+          keyExtractor={(item) => String(item.id || item._id)}
+          renderItem={renderItem}
+          contentContainerStyle={{ padding: spacing.base, paddingBottom: 28, flexGrow: 1 }}
+          refreshControl={<RefreshControl refreshing={refreshing || isLoading} onRefresh={() => { setRefreshing(true); loadAll(); }} />}
+          ListEmptyComponent={
+            <EmptyState
+              icon="🔔"
+              title="No Notifications Yet"
+              description="Live SOS alerts, Police/Moderator report updates, safety bulletins, and direct messages appear here automatically."
+            />
+          }
+        />
+      </SafeAreaView>
     </AppBackground>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerBox: { padding: 14, borderBottomWidth: 1 },
-  titleRow: {
+  headerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1
   },
-  filterRow: { flexDirection: 'row', gap: 6 },
-  filterPill: {
+  markBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: '#E2E8F0'
+    paddingVertical: 6,
+    borderRadius: 10
   },
-  filterText: { fontSize: 11, fontWeight: '700', color: '#475569' },
-  listContent: { padding: 12 },
+  markBtnText: {
+    fontSize: 12,
+    fontWeight: '700'
+  },
+  filterBarWrapper: {
+    borderBottomWidth: 1,
+    paddingVertical: 10
+  },
+  filterBar: {
+    paddingHorizontal: 14,
+    gap: 8
+  },
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1
+  },
+  filterText: { fontSize: 12, fontWeight: '700' },
   notifCard: {
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1.5,
     marginBottom: 10
   },
-  notifRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  notifRow: { flexDirection: 'row', alignItems: 'center' },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2
+    justifyContent: 'center'
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   unreadDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
-    backgroundColor: '#EF4444',
-    marginLeft: 6
+    borderRadius: 4
   }
 });
 
