@@ -1,14 +1,34 @@
 import axios from 'axios';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+
+export const normalizeAdminApiUrl = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return DEFAULT_API_BASE_URL;
+  if (s.startsWith('/')) return s.replace(/\/+$/, '') || '/api';
+  const clean = s.replace(/\/+$/, '');
+  return clean.endsWith('/api') || clean.endsWith('/api/v1') ? clean : `${clean}/api`;
+};
+
+export const getApiBaseUrl = () => {
+  const saved = localStorage.getItem('safecircle_admin_api_url');
+  return saved ? normalizeAdminApiUrl(saved) : DEFAULT_API_BASE_URL;
+};
 
 export const adminApi = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 10000,
+  baseURL: getApiBaseUrl(),
+  timeout: 65000,
   headers: {
     'Content-Type': 'application/json'
   }
 });
+
+export const setApiBaseUrl = (url) => {
+  const normalized = normalizeAdminApiUrl(url);
+  localStorage.setItem('safecircle_admin_api_url', normalized);
+  adminApi.defaults.baseURL = normalized;
+  return normalized;
+};
 
 // Interceptor to attach Bearer token
 adminApi.interceptors.request.use((config) => {
@@ -41,7 +61,7 @@ export const api = {
     const res = await adminApi.get('/admin/users', { params });
     return res.data?.data;
   },
-  verifyUser: async (id, verificationStatus, notes) => {
+  verifyUser: async (id, verificationStatus, notes = '') => {
     const res = await adminApi.patch(`/admin/users/${id}/verify`, { verificationStatus, notes });
     return res.data;
   },
@@ -68,6 +88,14 @@ export const api = {
   getSosConversation: async (id) => {
     const res = await adminApi.get(`/admin/sos/${id}/conversation`);
     return res.data?.data;
+  },
+  respondToSos: async (id, notes = 'Police / Moderator unit acknowledged and dispatched') => {
+    const res = await adminApi.post(`/sos/${id}/respond`, { notes });
+    return res.data;
+  },
+  sendSosMessage: async (id, message) => {
+    const res = await adminApi.post(`/sos/${id}/messages`, { message });
+    return res.data;
   },
   closeSosAlert: async (id, notes = 'Resolved by Police / Moderator Console') => {
     const res = await adminApi.patch(`/sos/${id}/close`, { notes });
@@ -111,8 +139,12 @@ export const api = {
     const res = await adminApi.get('/admin/reports', { params });
     return res.data?.data;
   },
-  updateReportStatus: async (id, reportStatus, notes) => {
-    const res = await adminApi.patch(`/admin/reports/${id}/status`, { reportStatus, notes });
+  updateReportStatus: async (id, reportStatus, actionTaken = '', notes = '') => {
+    const res = await adminApi.patch(`/admin/reports/${id}/status`, {
+      reportStatus,
+      actionTaken,
+      notes
+    });
     return res.data;
   },
   getClusters: async (params) => {
@@ -123,12 +155,16 @@ export const api = {
     const res = await adminApi.post(`/clusters/${clusterId}/review`, { reportId, action, notes });
     return res.data;
   },
+  updateClusterStatus: async (clusterId, status, moderatorNotes = '') => {
+    const res = await adminApi.patch(`/clusters/${clusterId}/status`, { status, moderatorNotes });
+    return res.data;
+  },
   getClusterStats: async () => {
     const res = await adminApi.get('/clusters/stats');
     return res.data?.data;
   },
 
-  // Notices
+  // Notices / Safety Bulletins
   getNotices: async (params) => {
     const res = await adminApi.get('/notices', { params });
     return res.data?.data;
@@ -140,4 +176,3 @@ export const api = {
 };
 
 export default api;
-

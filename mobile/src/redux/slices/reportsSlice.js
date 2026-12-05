@@ -19,12 +19,25 @@ export const submitReport = createAsyncThunk('reports/submitReport', async (repo
   }
 });
 
+export const verifyReportThunk = createAsyncThunk(
+  'reports/verifyReport',
+  async ({ reportId, notes = '' }, { rejectWithValue }) => {
+    try {
+      const res = await reportApi.verifyReport(reportId, notes);
+      return res.data.report;
+    } catch (error) {
+      return rejectWithValue(error.message || 'Failed to verify report.');
+    }
+  }
+);
+
 const initialState = {
   reports: [],
   selectedReport: null,
   activeFilter: 'ALL',
   isLoading: false,
   isSubmitting: false,
+  isVerifying: false,
   error: null
 };
 
@@ -38,13 +51,25 @@ export const reportsSlice = createSlice({
     setActiveFilter: (state, action) => {
       state.activeFilter = action.payload;
     },
+    upsertReport: (state, action) => {
+      const updated = action.payload;
+      if (!updated?._id) return;
+      const idx = state.reports.findIndex((r) => r._id === updated._id);
+      if (idx >= 0) {
+        state.reports[idx] = { ...state.reports[idx], ...updated };
+      } else {
+        state.reports.unshift(updated);
+      }
+      if (state.selectedReport?._id === updated._id) {
+        state.selectedReport = { ...state.selectedReport, ...updated };
+      }
+    },
     clearReportError: (state) => {
       state.error = null;
     }
   },
   extraReducers: (builder) => {
     builder
-      // Fetch
       .addCase(fetchReports.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -57,7 +82,6 @@ export const reportsSlice = createSlice({
         state.isLoading = false;
         state.error = action.payload;
       })
-      // Submit
       .addCase(submitReport.pending, (state) => {
         state.isSubmitting = true;
         state.error = null;
@@ -69,9 +93,26 @@ export const reportsSlice = createSlice({
       .addCase(submitReport.rejected, (state, action) => {
         state.isSubmitting = false;
         state.error = action.payload;
+      })
+      .addCase(verifyReportThunk.pending, (state) => {
+        state.isVerifying = true;
+        state.error = null;
+      })
+      .addCase(verifyReportThunk.fulfilled, (state, action) => {
+        state.isVerifying = false;
+        const updated = action.payload;
+        if (updated?._id) {
+          const idx = state.reports.findIndex((r) => r._id === updated._id);
+          if (idx >= 0) state.reports[idx] = updated;
+          if (state.selectedReport?._id === updated._id) state.selectedReport = updated;
+        }
+      })
+      .addCase(verifyReportThunk.rejected, (state, action) => {
+        state.isVerifying = false;
+        state.error = action.payload;
       });
   }
 });
 
-export const { setSelectedReport, setActiveFilter, clearReportError } = reportsSlice.actions;
+export const { setSelectedReport, setActiveFilter, upsertReport, clearReportError } = reportsSlice.actions;
 export default reportsSlice.reducer;

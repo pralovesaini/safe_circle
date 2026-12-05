@@ -151,8 +151,9 @@ export const authSlice = createSlice({
       })
       // Verification update
       .addCase(simulateVerifyAccount.fulfilled, (state, action) => {
-        if (state.user && state.user._id === action.payload.userId) {
+        if (state.user && String(state.user._id) === String(action.payload.userId)) {
           state.user.verificationStatus = action.payload.verificationStatus;
+          secureStorage.setItem(STORAGE_KEYS.USER_DATA, state.user).catch(() => {});
         }
       });
   }

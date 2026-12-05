@@ -73,6 +73,49 @@ const reportSchema = new mongoose.Schema(
       },
       default: REPORT_STATUS.REPORTED
     },
+    verifiedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+      }
+    ],
+    verificationCount: {
+      type: Number,
+      default: 0
+    },
+    actionTaken: {
+      type: String,
+      trim: true,
+      default: null
+    },
+    resolutionNotes: {
+      type: String,
+      trim: true,
+      default: null
+    },
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    reviewedAt: {
+      type: Date,
+      default: null
+    },
+    resolvedAt: {
+      type: Date,
+      default: null
+    },
+    actionHistory: [
+      {
+        status: { type: String, trim: true },
+        actionTaken: { type: String, trim: true },
+        notes: { type: String, trim: true },
+        actorName: { type: String, trim: true },
+        actorRole: { type: String, trim: true },
+        createdAt: { type: Date, default: Date.now }
+      }
+    ],
     incidentCluster: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'IncidentCluster',

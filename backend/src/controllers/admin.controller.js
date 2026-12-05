@@ -588,6 +588,7 @@ export const getReports = async (req, res, next) => {
     const reports = await Report.find(query)
       .populate('user', 'fullName role verificationStatus')
       .populate('locality', 'name areaCode')
+      .populate('reviewedBy', 'fullName role')
       .populate('incidentCluster', 'title approximateLocation')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -609,14 +610,21 @@ export const getReports = async (req, res, next) => {
   }
 };
 
+const DEFAULT_ACTION_BY_STATUS = {
+  COMMUNITY_VERIFIED: 'Verified by Police / Moderator',
+  UNDER_REVIEW: 'Investigation & field review initiated',
+  RESOLVED: 'Issue resolved & closed by authority',
+  DISMISSED: 'Reviewed and dismissed'
+};
+
 /**
  * PATCH /api/admin/reports/:id/status
- * Update report verification status or forward to police simulation
+ * Update report verification status, official action taken & resolution notes
  */
 export const updateReportStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    let { reportStatus, status, notes = '' } = req.body;
+    const { reportStatus, status, actionTaken = '', notes = '' } = req.body;
     let targetStatus = reportStatus || status;
     if (targetStatus === 'VERIFIED') targetStatus = REPORT_STATUS.COMMUNITY_VERIFIED;
     const reviewer = req.user;
@@ -634,21 +642,73 @@ export const updateReportStatus = async (req, res, next) => {
     }
 
     const previousStatus = report.reportStatus;
+    const cleanAction = String(actionTaken || '').trim() || DEFAULT_ACTION_BY_STATUS[targetStatus] || targetStatus;
+    const cleanNotes = String(notes || '').trim();
+
     report.reportStatus = targetStatus;
+    report.actionTaken = cleanAction;
+    if (cleanNotes) {
+      report.resolutionNotes = cleanNotes;
+    }
+    report.reviewedBy = reviewer._id;
+    report.reviewedAt = new Date();
+    if (targetStatus === REPORT_STATUS.RESOLVED) {
+      report.resolvedAt = new Date();
+    }
+
+    if (targetStatus === REPORT_STATUS.COMMUNITY_VERIFIED || targetStatus === REPORT_STATUS.RESOLVED) {
+      report.verifiedBy = Array.isArray(report.verifiedBy) ? report.verifiedBy : [];
+      if (!report.verifiedBy.some((v) => String(v) === String(reviewer._id))) {
+        report.verifiedBy.push(reviewer._id);
+      }
+      report.verificationCount = report.verifiedBy.length;
+    }
+
+    report.actionHistory = Array.isArray(report.actionHistory) ? report.actionHistory : [];
+    report.actionHistory.push({
+      status: targetStatus,
+      actionTaken: cleanAction,
+      notes: cleanNotes,
+      actorName: reviewer.fullName || reviewer.email || 'Authority',
+      actorRole: reviewer.role,
+      createdAt: new Date()
+    });
+
     await report.save();
+
+    const populated = await Report.findById(report._id)
+      .populate('user', 'fullName role verificationStatus')
+      .populate('locality', 'name areaCode')
+      .populate('reviewedBy', 'fullName role');
 
     await AuditLog.create({
       actor: reviewer._id,
       action: 'REPORT_STATUS_UPDATED',
       resourceType: 'Report',
       resourceId: report._id,
-      metadata: { previousStatus, newStatus: targetStatus, notes }
+      metadata: {
+        previousStatus,
+        newStatus: targetStatus,
+        actionTaken: cleanAction,
+        notes: cleanNotes
+      }
     });
+
+    try {
+      const io = getIO();
+      if (io && report.locality) {
+        io.to(`locality_${report.locality}`).emit('report_status_updated', {
+          report: populated
+        });
+      }
+    } catch (e) {
+      // Non-blocking socket broadcast
+    }
 
     res.status(200).json({
       success: true,
-      message: `Report status updated to ${reportStatus}.`,
-      data: { report }
+      message: `Report status updated to ${targetStatus}.`,
+      data: { report: populated }
     });
   } catch (error) {
     next(error);

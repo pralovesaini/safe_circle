@@ -10,9 +10,10 @@ export const getNotices = async (req, res, next) => {
       status: 'ACTIVE'
     };
 
+    const isStaff = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
     if (locality) {
       query.locality = locality;
-    } else if (user.locality) {
+    } else if (!isStaff && user.locality) {
       query.locality = user.locality;
     }
 

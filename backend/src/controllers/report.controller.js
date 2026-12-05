@@ -109,21 +109,26 @@ export const getReports = async (req, res, next) => {
     const reports = await Report.find(query)
       .populate('user', 'fullName role')
       .populate('locality', 'name areaCode')
+      .populate('reviewedBy', 'fullName role')
       .sort({ createdAt: -1 })
       .limit(100);
 
     // Apply privacy masking for anonymous reports and public sanitized description
     const isStaff = ['MODERATOR', 'POLICE_ADMIN'].includes(user.role);
+    const reqUserId = user._id.toString();
 
     const sanitizedReports = reports.map((r) => {
       const doc = r.toObject();
-      if (doc.isAnonymous && doc.user?._id?.toString() !== user._id.toString() && !isStaff) {
+      if (doc.isAnonymous && doc.user?._id?.toString() !== reqUserId && !isStaff) {
         doc.user = { fullName: 'Anonymous Citizen', role: 'CITIZEN' };
       }
       // Public community views see the sanitized description
       if (!isStaff) {
         doc.description = doc.sanitizedDescription || doc.description;
       }
+      const verifiers = Array.isArray(doc.verifiedBy) ? doc.verifiedBy : [];
+      doc.verificationCount = Math.max(doc.verificationCount || 0, verifiers.length);
+      doc.hasVerified = verifiers.some((v) => String(v?._id || v) === reqUserId);
       return doc;
     });
 
@@ -140,7 +145,8 @@ export const getReportById = async (req, res, next) => {
   try {
     const report = await Report.findById(req.params.id)
       .populate('user', 'fullName role')
-      .populate('locality', 'name areaCode');
+      .populate('locality', 'name areaCode')
+      .populate('reviewedBy', 'fullName role');
 
     if (!report) {
       return res.status(404).json({
@@ -149,13 +155,87 @@ export const getReportById = async (req, res, next) => {
       });
     }
 
+    const reqUserId = req.user._id.toString();
+    const isStaff = ['MODERATOR', 'POLICE_ADMIN'].includes(req.user.role);
     const doc = report.toObject();
-    if (doc.isAnonymous && doc.user?._id?.toString() !== req.user._id.toString()) {
+    if (doc.isAnonymous && doc.user?._id?.toString() !== reqUserId && !isStaff) {
       doc.user = { fullName: 'Anonymous Citizen', role: 'CITIZEN' };
     }
+    const verifiers = Array.isArray(doc.verifiedBy) ? doc.verifiedBy : [];
+    doc.verificationCount = Math.max(doc.verificationCount || 0, verifiers.length);
+    doc.hasVerified = verifiers.some((v) => String(v?._id || v) === reqUserId);
 
     res.status(200).json({
       success: true,
+      data: { report: doc }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/reports/:id/verify
+ * Idempotent report confirmation / verification (one verification per user)
+ */
+export const verifyReport = async (req, res, next) => {
+  try {
+    const user = req.user;
+    const reqUserId = user._id.toString();
+    const report = await Report.findById(req.params.id);
+
+    if (!report) {
+      return res.status(404).json({
+        success: false,
+        message: 'Report not found.'
+      });
+    }
+
+    const verifiers = Array.isArray(report.verifiedBy) ? report.verifiedBy : [];
+    const alreadyVerified = verifiers.some((v) => String(v) === reqUserId);
+
+    if (!alreadyVerified) {
+      report.verifiedBy.push(user._id);
+      report.verificationCount = report.verifiedBy.length;
+
+      if (report.reportStatus === 'REPORTED') {
+        report.reportStatus = 'COMMUNITY_VERIFIED';
+      }
+      if (!report.actionTaken) {
+        report.actionTaken = 'Verified by community member';
+      }
+      report.actionHistory = Array.isArray(report.actionHistory) ? report.actionHistory : [];
+      report.actionHistory.push({
+        status: report.reportStatus,
+        actionTaken: 'Report verified / confirmed',
+        notes: req.body?.notes || 'Confirmed by community member',
+        actorName: user.fullName || 'Verified Citizen',
+        actorRole: user.role || 'CITIZEN',
+        createdAt: new Date()
+      });
+
+      await report.save();
+    }
+
+    const populated = await Report.findById(report._id)
+      .populate('user', 'fullName role')
+      .populate('locality', 'name areaCode')
+      .populate('reviewedBy', 'fullName role');
+
+    const doc = populated.toObject();
+    const isStaff = ['MODERATOR', 'POLICE_ADMIN'].includes(user.role);
+    if (doc.isAnonymous && doc.user?._id?.toString() !== reqUserId && !isStaff) {
+      doc.user = { fullName: 'Anonymous Citizen', role: 'CITIZEN' };
+    }
+    doc.verificationCount = Math.max(doc.verificationCount || 0, (doc.verifiedBy || []).length);
+    doc.hasVerified = true;
+
+    res.status(200).json({
+      success: true,
+      alreadyVerified,
+      message: alreadyVerified
+        ? 'You have already verified this report.'
+        : 'Report verified successfully.',
       data: { report: doc }
     });
   } catch (error) {
