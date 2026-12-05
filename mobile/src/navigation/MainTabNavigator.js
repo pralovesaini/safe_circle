@@ -1,0 +1,117 @@
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import HomeStackNavigator from './HomeStackNavigator.js';
+import ReportsStackNavigator from './ReportsStackNavigator.js';
+import CommunityStackNavigator from './CommunityStackNavigator.js';
+import ProfileStackNavigator from './ProfileStackNavigator.js';
+import MapStackNavigator from './MapStackNavigator.js';
+import SOSScreen from '../screens/sos/SOSScreen.js';
+import { useTheme } from '../theme/ThemeContext.js';
+
+const Tab = createBottomTabNavigator();
+
+export const MainTabNavigator = () => {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 8);
+
+  const renderIcon = (focused, activeName, inactiveName, color, size = 21) => (
+    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={focused ? activeName : inactiveName} size={size} color={color} />
+      {focused && (
+        <View
+          style={{
+            width: 22,
+            height: 2.5,
+            borderRadius: 2,
+            backgroundColor: color,
+            marginTop: 2
+          }}
+        />
+      )}
+    </View>
+  );
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarStyle: {
+          backgroundColor: colors.tabBarBg,
+          borderTopColor: colors.tabBarBorder,
+          borderTopWidth: 1,
+          height: 60 + bottomPad,
+          paddingBottom: bottomPad,
+          paddingTop: 6
+        },
+        tabBarActiveTintColor: colors.tabBarActive,
+        tabBarInactiveTintColor: colors.tabBarInactive,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+          marginTop: 2
+        }
+      }}
+    >
+      <Tab.Screen
+        name="HomeTab"
+        component={HomeStackNavigator}
+        options={{
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ focused, color }) => renderIcon(focused, 'home', 'home-outline', color)
+        }}
+      />
+      <Tab.Screen
+        name="MapTab"
+        component={MapStackNavigator}
+        options={{
+          tabBarLabel: 'Map',
+          tabBarIcon: ({ focused, color }) => renderIcon(focused, 'map', 'map-outline', color)
+        }}
+      />
+      <Tab.Screen
+        name="SOSTab"
+        component={SOSScreen}
+        options={{
+          tabBarLabel: 'SOS',
+          tabBarActiveTintColor: colors.emergency,
+          tabBarIcon: ({ focused, color }) =>
+            renderIcon(focused, 'alert-circle', 'alert-circle-outline', focused ? colors.emergency : color, 23)
+        }}
+      />
+      <Tab.Screen
+        name="ReportsTab"
+        component={ReportsStackNavigator}
+        options={{
+          tabBarLabel: 'Reports',
+          tabBarIcon: ({ focused, color }) =>
+            renderIcon(focused, 'document-text', 'document-text-outline', color)
+        }}
+      />
+      <Tab.Screen
+        name="CommunityTab"
+        component={CommunityStackNavigator}
+        options={{
+          tabBarLabel: 'Chat',
+          tabBarIcon: ({ focused, color }) =>
+            renderIcon(focused, 'chatbubble-ellipses', 'chatbubble-ellipses-outline', color)
+        }}
+      />
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileStackNavigator}
+        options={{
+          tabBarLabel: 'Settings',
+          tabBarIcon: ({ focused, color }) => renderIcon(focused, 'settings', 'settings-outline', color)
+        }}
+      />
+    </Tab.Navigator>
+  );
+};
+
+export default MainTabNavigator;
+

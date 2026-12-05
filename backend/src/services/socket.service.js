@@ -1,0 +1,481 @@
+import { Server } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import { ENV } from '../config/env.js';
+import { User, ChatMessage, Locality } from '../models/index.js';
+import { validateOutgoingMessage } from './antiSpam.service.js';
+import { chatSpamService } from '../ai/services/chatSpam.service.js';
+import { USER_ROLES } from '../constants/roles.js';
+
+let io = null;
+
+// Track active socket counts per locality: localityId -> Set of socketIds
+const localityActiveSockets = new Map();
+
+export const initSocketServer = (httpServer) => {
+  io = new Server(httpServer, {
+    cors: {
+      origin: (origin, callback) => callback(null, true),
+      credentials: true,
+      methods: ['GET', 'POST']
+    },
+    pingTimeout: 30000,
+    pingInterval: 10000
+  });
+
+  // Socket.IO Handshake Authentication Middleware
+  io.use(async (socket, next) => {
+    try {
+      const authHeader = socket.handshake.auth?.token || socket.handshake.headers?.authorization;
+      if (!authHeader) {
+        return next(new Error('Authentication token required'));
+      }
+
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
+      const decoded = jwt.verify(token, ENV.JWT_SECRET);
+      const userId = decoded.id || decoded.userId;
+
+      const user = await User.findById(userId).populate('locality');
+      if (!user || !user.isActive) {
+        return next(new Error('User account not found or deactivated'));
+      }
+
+      // Attach user to socket
+      socket.user = user;
+      next();
+    } catch (err) {
+      return next(new Error('Invalid or expired authentication token'));
+    }
+  });
+
+  io.on('connection', (socket) => {
+    const user = socket.user;
+    let joinedRoom = null;
+
+    // Automatically join personal notification & direct chat room
+    socket.join(`user:${user._id}`);
+
+    // Automatically join assigned locality channel for live SOS alerts
+    const initialLocId = user.locality?._id ? user.locality._id.toString() : user.locality?.toString();
+    if (initialLocId) {
+      socket.join(`locality:${initialLocId}`);
+    }
+
+    // Automatically join staff SOS monitoring room for Moderator and Police Admin
+    if ([USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role)) {
+      socket.join('staff_sos_monitor');
+    }
+
+    // 1. Join Locality Group
+    socket.on('join_locality_group', async ({ localityId }, callback = () => {}) => {
+      try {
+        if (!localityId) {
+          return callback({ success: false, error: 'Locality ID is required' });
+        }
+
+        // Strict Security 1: Verification status check
+        if (user.verificationStatus !== 'VERIFIED') {
+          return callback({
+            success: false,
+            error: 'Access restricted: Only citizens with verified status can participate in the locality group chat.'
+          });
+        }
+
+        // Strict Security 2: Locality authorization check
+        const userLocalityId = user.locality?._id ? user.locality._id.toString() : user.locality?.toString();
+        if (user.role === USER_ROLES.CITIZEN && userLocalityId !== localityId.toString()) {
+          return callback({
+            success: false,
+            error: 'Unauthorized: You may only access your own assigned locality group chat.'
+          });
+        }
+
+        const roomName = `locality:${localityId}`;
+        socket.join(roomName);
+        joinedRoom = roomName;
+
+        // Track active members
+        if (!localityActiveSockets.has(localityId)) {
+          localityActiveSockets.set(localityId, new Set());
+        }
+        localityActiveSockets.get(localityId).add(socket.id);
+
+        const activeCount = localityActiveSockets.get(localityId).size;
+        io.to(roomName).emit('locality_presence', {
+          localityId,
+          activeMemberCount: activeCount
+        });
+
+        callback({
+          success: true,
+          localityId,
+          activeMemberCount: activeCount
+        });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 2. Leave Locality Group
+    socket.on('leave_locality_group', ({ localityId }) => {
+      if (!localityId) return;
+      const roomName = `locality:${localityId}`;
+      socket.leave(roomName);
+
+      if (localityActiveSockets.has(localityId)) {
+        localityActiveSockets.get(localityId).delete(socket.id);
+        const count = localityActiveSockets.get(localityId).size;
+        io.to(roomName).emit('locality_presence', {
+          localityId,
+          activeMemberCount: count
+        });
+      }
+    });
+
+    // 3. Send Message
+    socket.on('send_message', async ({ localityId, text, isAnnouncement }, callback = () => {}) => {
+      try {
+        // Verification enforcement
+        if (user.verificationStatus !== 'VERIFIED') {
+          return callback({
+            success: false,
+            error: 'Only VERIFIED citizens can send messages in the locality group chat.'
+          });
+        }
+
+        // Locality authorization enforcement
+        const userLocalityId = user.locality?._id ? user.locality._id.toString() : user.locality?.toString();
+        if (user.role === USER_ROLES.CITIZEN && userLocalityId !== localityId.toString()) {
+          return callback({
+            success: false,
+            error: 'You are not authorized to post in this locality.'
+          });
+        }
+
+        // Dedicated AI Chat Spam & Moderation Evaluation
+        const spamEvaluation = await chatSpamService.evaluate(user, text);
+
+        const isMod = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
+        const messageType = isAnnouncement && isMod ? 'ANNOUNCEMENT' : 'STANDARD';
+
+        const message = await ChatMessage.create({
+          locality: localityId,
+          sender: user._id,
+          text: spamEvaluation.sanitizedText,
+          messageType,
+          isPinned: messageType === 'ANNOUNCEMENT',
+          aiSpamScore: spamEvaluation.spamScore,
+          aiModeration: {
+            isSpam: spamEvaluation.isSpam,
+            spamScore: spamEvaluation.spamScore,
+            reason: spamEvaluation.reason,
+            needsModeratorReview: spamEvaluation.needsModeratorReview,
+            evaluatedAt: new Date()
+          }
+        });
+
+        const populatedMessage = await ChatMessage.findById(message._id).populate(
+          'sender',
+          'fullName role verificationStatus'
+        );
+
+        const roomName = `locality:${localityId}`;
+        io.to(roomName).emit('receive_message', populatedMessage);
+
+        callback({ success: true, message: populatedMessage });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 4. User Typing Indicator
+    socket.on('user_typing', ({ localityId, isTyping }) => {
+      if (!localityId) return;
+      const roomName = `locality:${localityId}`;
+      socket.to(roomName).emit('user_typing', {
+        userId: user._id,
+        userName: user.fullName,
+        isTyping: !!isTyping
+      });
+    });
+
+    // 5. Message Reported
+    socket.on('message_reported', async ({ messageId, reason }, callback = () => {}) => {
+      try {
+        const message = await ChatMessage.findById(messageId);
+        if (!message) {
+          return callback({ success: false, error: 'Message not found' });
+        }
+
+        message.reports.push({
+          reportedBy: user._id,
+          reason: reason || 'Inappropriate or spam message'
+        });
+        await message.save();
+
+        // Broadcast alert to room so client can show reported badge if needed
+        const roomName = `locality:${message.locality}`;
+        io.to(roomName).emit('message_reported', {
+          messageId,
+          reportCount: message.reports.length
+        });
+
+        callback({ success: true, messageId });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 6. Message Deleted (by author or Moderator)
+    socket.on('message_deleted', async ({ messageId, reason }, callback = () => {}) => {
+      try {
+        const message = await ChatMessage.findById(messageId);
+        if (!message) {
+          return callback({ success: false, error: 'Message not found' });
+        }
+
+        const isAuthor = message.sender.toString() === user._id.toString();
+        const isMod = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
+
+        if (!isAuthor && !isMod) {
+          return callback({ success: false, error: 'Unauthorized to delete this message' });
+        }
+
+        message.isDeleted = true;
+        message.deletedBy = user._id;
+        message.deletedReason = reason || (isAuthor ? 'Deleted by author' : 'Removed by moderator');
+        await message.save();
+
+        const roomName = `locality:${message.locality}`;
+        io.to(roomName).emit('message_deleted', {
+          messageId,
+          deletedReason: message.deletedReason
+        });
+
+        callback({ success: true, messageId });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 7. Group Announcement (Moderator / Police Admin only)
+    socket.on('group_announcement', async ({ localityId, text }, callback = () => {}) => {
+      try {
+        const isMod = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
+        if (!isMod) {
+          return callback({ success: false, error: 'Only moderators or police admins can post announcements' });
+        }
+
+        const trimmed = (text || '').trim();
+        if (!trimmed) {
+          return callback({ success: false, error: 'Announcement content is required' });
+        }
+
+        const announcement = await ChatMessage.create({
+          locality: localityId,
+          sender: user._id,
+          text: trimmed,
+          messageType: 'ANNOUNCEMENT',
+          isPinned: true
+        });
+
+        const populated = await ChatMessage.findById(announcement._id).populate(
+          'sender',
+          'fullName role verificationStatus'
+        );
+
+        const roomName = `locality:${localityId}`;
+        io.to(roomName).emit('group_announcement', populated);
+        io.to(roomName).emit('receive_message', populated);
+
+        callback({ success: true, announcement: populated });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 8. Dedicated SOS Room Joining (Strict authorization)
+    socket.on('join_sos_room', async ({ sosId }, callback = () => {}) => {
+      try {
+        if (!sosId) {
+          return callback({ success: false, error: 'SOS ID is required' });
+        }
+
+        const alert = await (await import('../models/index.js')).SosAlert.findById(sosId);
+        if (!alert) {
+          return callback({ success: false, error: 'SOS alert not found' });
+        }
+
+        const isSender = alert.sender.toString() === user._id.toString();
+        const isResponder = alert.responders.some(
+          (r) => r.user.toString() === user._id.toString()
+        );
+        const isStaff = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
+
+        if (!isSender && !isResponder && !isStaff) {
+          return callback({
+            success: false,
+            error: 'Unauthorized: You must be an authorized responder or sender to join this private SOS emergency room.'
+          });
+        }
+
+        socket.join(`sos:${sosId}`);
+        callback({ success: true, sosId });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 9. Send Message in Dedicated SOS Conversation
+    socket.on('send_sos_message', async ({ sosId, text }, callback = () => {}) => {
+      try {
+        if (!sosId || !text || !text.trim()) {
+          return callback({ success: false, error: 'SOS ID and text are required' });
+        }
+
+        const { sosService } = await import('./sos.service.js');
+        const message = await sosService.postMessage(user, sosId, text);
+
+        callback({ success: true, message });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 10. Nearby Location Live Update (Approximate only)
+    socket.on('nearby_location_updated', async ({ latitude, longitude }, callback = () => {}) => {
+      try {
+        if (latitude === undefined || longitude === undefined) {
+          return callback({ success: false, error: 'Latitude and longitude required' });
+        }
+
+        const { locationSharingService } = await import('./locationSharing.service.js');
+        const result = await locationSharingService.shareLocation(user, { latitude, longitude });
+
+        if (user.locality) {
+          socket.to(`locality:${user.locality}`).emit('nearby_location_updated', {
+            userId: user._id,
+            approximateLatitude: result.approximateLatitude,
+            approximateLongitude: result.approximateLongitude,
+            isVerifiedResponder: user.verificationStatus === 'VERIFIED'
+          });
+        }
+
+        callback({ success: true, result });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 11. 1-to-1 Direct Messaging (Instant Socket Route)
+    socket.on('send_direct_message', async ({ recipientId, text, attachments = [] }, callback = () => {}) => {
+      try {
+        if (!recipientId || !text || !text.trim()) {
+          return callback({ success: false, error: 'Recipient ID and message text are required.' });
+        }
+
+        if (user._id.toString() === recipientId.toString()) {
+          return callback({ success: false, error: 'Cannot send direct messages to yourself.' });
+        }
+
+        const { DirectMessage, User: UserModel } = await import('../models/index.js');
+        const recipient = await UserModel.findById(recipientId);
+        if (!recipient || !recipient.isActive) {
+          return callback({ success: false, error: 'Recipient user account not found.' });
+        }
+
+        if (recipient.blockedUsers && recipient.blockedUsers.includes(user._id)) {
+          return callback({ success: false, error: 'Unable to deliver: user has blocked communication.' });
+        }
+        if (user.blockedUsers && user.blockedUsers.includes(recipientId)) {
+          return callback({ success: false, error: 'You have blocked this user. Unblock them first.' });
+        }
+
+        const [id1, id2] = [user._id.toString(), recipientId.toString()].sort();
+        const convId = `${id1}_${id2}`;
+
+        const newMsg = await DirectMessage.create({
+          conversationId: convId,
+          sender: user._id,
+          recipient: recipientId,
+          text: text.trim(),
+          attachments,
+          status: 'SENT'
+        });
+
+        const populated = await DirectMessage.findById(newMsg._id)
+          .populate('sender', 'fullName role verificationStatus')
+          .populate('recipient', 'fullName role verificationStatus');
+
+        // Deliver in real-time to both recipient and sender
+        io.to(`user:${recipientId}`).emit('receive_direct_message', populated);
+        io.to(`user:${user._id}`).emit('direct_message_sent', populated);
+
+        callback({ success: true, message: populated });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // 12. Direct Chat Typing Indicator
+    socket.on('direct_typing', ({ recipientId, isTyping }) => {
+      if (!recipientId) return;
+      io.to(`user:${recipientId}`).emit('direct_typing', {
+        senderId: user._id,
+        senderName: user.fullName,
+        isTyping: !!isTyping
+      });
+    });
+
+    // 13. Direct Chat Mark Read
+    socket.on('mark_direct_read', async ({ senderId }, callback = () => {}) => {
+      try {
+        if (!senderId) return callback({ success: false, error: 'Sender ID is required.' });
+
+        const { DirectMessage } = await import('../models/index.js');
+        const [id1, id2] = [user._id.toString(), senderId.toString()].sort();
+        const convId = `${id1}_${id2}`;
+
+        await DirectMessage.updateMany(
+          {
+            conversationId: convId,
+            recipient: user._id,
+            status: { $ne: 'READ' }
+          },
+          {
+            status: 'READ',
+            readAt: new Date()
+          }
+        );
+
+        io.to(`user:${senderId}`).emit('direct_messages_read', {
+          conversationId: convId,
+          readBy: user._id,
+          readAt: new Date()
+        });
+
+        callback({ success: true });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
+    // Disconnect cleanup
+    socket.on('disconnect', () => {
+      for (const [locId, sockets] of localityActiveSockets.entries()) {
+        if (sockets.has(socket.id)) {
+          sockets.delete(socket.id);
+          io.to(`locality:${locId}`).emit('locality_presence', {
+            localityId: locId,
+            activeMemberCount: sockets.size
+          });
+        }
+      }
+    });
+  });
+
+  return io;
+};
+
+export const getIO = () => {
+  return io;
+};

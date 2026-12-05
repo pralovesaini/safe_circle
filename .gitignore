@@ -36,6 +36,10 @@ venv.bak/
 .env
 .env.local
 
+# Node & Expo
+node_modules/
+.expo/
+
 # IDEs
 .idea/
 .vscode/

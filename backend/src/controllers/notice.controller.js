@@ -1,0 +1,74 @@
+import { Notice } from '../models/index.js';
+import { USER_ROLES } from '../constants/roles.js';
+
+export const getNotices = async (req, res, next) => {
+  try {
+    const user = req.user;
+    const { locality } = req.query;
+
+    const query = {
+      status: 'ACTIVE'
+    };
+
+    if (locality) {
+      query.locality = locality;
+    } else if (user.locality) {
+      query.locality = user.locality;
+    }
+
+    const notices = await Notice.find(query)
+      .populate('author', 'fullName role')
+      .populate('locality', 'name areaCode')
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.status(200).json({
+      success: true,
+      data: { notices }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createNotice = async (req, res, next) => {
+  try {
+    const user = req.user;
+    const { title, content, locality: targetLocality } = req.body;
+
+    const isStaff = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
+    if (!isStaff) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only moderators or police administrators can publish official community notices.'
+      });
+    }
+
+    const noticeLocality = targetLocality || user.locality;
+    if (!noticeLocality) {
+      return res.status(400).json({
+        success: false,
+        message: 'Locality is required.'
+      });
+    }
+
+    const notice = await Notice.create({
+      locality: noticeLocality,
+      author: user._id,
+      title,
+      content
+    });
+
+    const populated = await Notice.findById(notice._id)
+      .populate('author', 'fullName role')
+      .populate('locality', 'name areaCode');
+
+    res.status(201).json({
+      success: true,
+      data: { notice: populated }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+

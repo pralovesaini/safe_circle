@@ -1,0 +1,1518 @@
+{
+  "metadata": {
+    "datasetName": "SafeCircle Synthetic Hinglish Multilingual Incident Dataset",
+    "type": "Held-out Test Set (Synthetic)",
+    "version": "1.0.0",
+    "disclaimer": "SYNTHETIC BENCHMARK DISCLOSURE: This dataset consists of synthetically authored and code-mixed test samples for developmental benchmarking. Performance metrics on this dataset reflect rule/model coverage over these linguistic patterns and should not be construed as real-world field accuracy.",
+    "totalCount": 250,
+    "categoryDistribution": {
+      "EMERGENCY_RELATED": 50,
+      "HARASSMENT": 50,
+      "INFRASTRUCTURE": 50,
+      "PUBLIC_SAFETY": 50,
+      "OTHER": 50
+    }
+  },
+  "examples": [
+    {
+      "id": "EMERGENCY_RELATED_1",
+      "text": "HSR Layout Sector 2 cross par bike wale ka sir phoot gaya hai, urgent madad chahiye",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_2",
+      "text": "कार की टक्कर से पोल टूट गया और कार में आग लग गई BTM Layout 2nd Stage पे",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_3",
+      "text": "Serious crash between bike and bus at Marathahalli Bridge, ambulance needed immediately",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_4",
+      "text": "Bellandur Outer Ring Road market me aag lag gayi hai cylinder blast hua hai",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_5",
+      "text": "Akcident ho gya h Jayanagar 4th Block pe khoon nikal rha h jaldi",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_6",
+      "text": "Bhai HSR Layout Sector 2 pe bohot bada accident hua hai, khoon beh raha hai jaldi ambulance bhejo",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_7",
+      "text": "Bhai Bellandur Outer Ring Road pe bohot bada accident hua hai, khoon beh raha hai jaldi ambulance bhejo",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_8",
+      "text": "Indiranagar 100ft Road me aag lag gyi h emergency h",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_9",
+      "text": "Hebbal Flyover me aag lag gyi h emergency h",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_10",
+      "text": "Malleshwaram 8th Cross के पास भीषण सड़क दुर्घटना हुई है, तुरंत एम्बुलेंस भेजें",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_11",
+      "text": "कार की टक्कर से पोल टूट गया और कार में आग लग गई Banashankari 3rd Stage पे",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_12",
+      "text": "Elderly person collapsed unconscious on the road near Hebbal Flyover",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_13",
+      "text": "Koramangala 5th Block में दुकान में आग लग गई है, लोग फंसे हुए हैं",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_14",
+      "text": "Pedestrian hit by speeding vehicle at Whitefield IT Corridor, unconscious on pavement",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_15",
+      "text": "सिलेंडर फटा है BTM Layout 2nd Stage के पास, बहुत धुआं उठ रहा है",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_16",
+      "text": "Bhai BTM Layout 2nd Stage pe bohot bada accident hua hai, khoon beh raha hai jaldi ambulance bhejo",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_17",
+      "text": "Fire broke out in commercial building near Hebbal Flyover, people trapped inside",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_18",
+      "text": "Bhai Hebbal Flyover pe bohot bada accident hua hai, khoon beh raha hai jaldi ambulance bhejo",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_19",
+      "text": "Rajajinagar 1st Block cross par bike wale ka sir phoot gaya hai, urgent madad chahiye",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_20",
+      "text": "Jayanagar 4th Block me aag lag gyi h emergency h",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_21",
+      "text": "Banashankari 3rd Stage cross par bike wale ka sir phoot gaya hai, urgent madad chahiye",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_22",
+      "text": "Pedestrian hit by speeding vehicle at Banashankari 3rd Stage, unconscious on pavement",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_23",
+      "text": "Akcident ho gya h Banashankari 3rd Stage pe khoon nikal rha h jaldi",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_24",
+      "text": "Cylinder blast heard near Malleshwaram 8th Cross, urgent help needed",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_25",
+      "text": "Bellandur Outer Ring Road cross par bike wale ka sir phoot gaya hai, urgent madad chahiye",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_26",
+      "text": "Elderly person collapsed unconscious on the road near Banashankari 3rd Stage",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_27",
+      "text": "Accident near Malleshwaram 8th Cross, car collision and someone is bleeding heavily",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_28",
+      "text": "Kalyan Nagar CMR Road cross par bike wale ka sir phoot gaya hai, urgent madad chahiye",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_29",
+      "text": "Fire broke out in commercial building near HSR Layout Sector 2, people trapped inside",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_30",
+      "text": "Rajajinagar 1st Block ke paas road accident ho gaya hai, car palat gayi jaldi aao",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_31",
+      "text": "Whitefield IT Corridor me aag lag gyi h emergency h",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_32",
+      "text": "Hebbal Flyover के पास भीषण सड़क दुर्घटना हुई है, तुरंत एम्बुलेंस भेजें",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_33",
+      "text": "MG Road Metro में दुकान में आग लग गई है, लोग फंसे हुए हैं",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_34",
+      "text": "Serious crash between bike and bus at Hebbal Flyover, ambulance needed immediately",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_35",
+      "text": "कार की टक्कर से पोल टूट गया और कार में आग लग गई Marathahalli Bridge पे",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_36",
+      "text": "Hebbal Flyover में दुकान में आग लग गई है, लोग फंसे हुए हैं",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_37",
+      "text": "Kalyan Nagar CMR Road market me aag lag gayi hai cylinder blast hua hai",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_38",
+      "text": "Jaldi aao Indiranagar 100ft Road par fire lagi hai shop me smoke bohot zyada hai",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_39",
+      "text": "Marathahalli Bridge में दुकान में आग लग गई है, लोग फंसे हुए हैं",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_40",
+      "text": "Jayanagar 4th Block के पास भीषण सड़क दुर्घटना हुई है, तुरंत एम्बुलेंस भेजें",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_41",
+      "text": "सिलेंडर फटा है Banashankari 3rd Stage के पास, बहुत धुआं उठ रहा है",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_42",
+      "text": "Jayanagar 4th Block ke paas road accident ho gaya hai, car palat gayi jaldi aao",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_43",
+      "text": "Malleshwaram 8th Cross पर व्यक्ति बेहोश पड़ा है, सांस लेने में तकलीफ हो रही है",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_44",
+      "text": "Bhai Whitefield IT Corridor pe bohot bada accident hua hai, khoon beh raha hai jaldi ambulance bhejo",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_45",
+      "text": "Sarjapur Road Junction के पास भीषण सड़क दुर्घटना हुई है, तुरंत एम्बुलेंस भेजें",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_46",
+      "text": "सिलेंडर फटा है Kalyan Nagar CMR Road के पास, बहुत धुआं उठ रहा है",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hindi"
+    },
+    {
+      "id": "EMERGENCY_RELATED_47",
+      "text": "Koramangala 5th Block market me aag lag gayi hai cylinder blast hua hai",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_48",
+      "text": "Whitefield IT Corridor ke paas road accident ho gaya hai, car palat gayi jaldi aao",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_49",
+      "text": "Cylinder blast heard near Whitefield IT Corridor, urgent help needed",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "EMERGENCY_RELATED_50",
+      "text": "Cylinder blast heard near MG Road Metro, urgent help needed",
+      "category": "EMERGENCY_RELATED",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_51",
+      "text": "A group of men is stalking and following women near Koramangala 5th Block",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_52",
+      "text": "Hebbal Flyover pe chhedkhani kar rhe h ladke",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_53",
+      "text": "BTM Layout 2nd Stage pe chhedkhani kar rhe h ladke",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_54",
+      "text": "Raat ko Koramangala 5th Block par akele chalte waqt do ladke bike se picha kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_55",
+      "text": "Hebbal Flyover park ke bahar ladko ka group khada rehta hai aur chhedkhani karta hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_56",
+      "text": "Raat ko BTM Layout 2nd Stage par akele chalte waqt do ladke bike se picha kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_57",
+      "text": "Peecha kar raha tha ek bike wala MG Road Metro se lekar ghar tak, dar lag raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_58",
+      "text": "A group of men is stalking and following women near Rajajinagar 1st Block",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_59",
+      "text": "Peecha kar raha tha ek bike wala Whitefield IT Corridor se lekar ghar tak, dar lag raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_60",
+      "text": "Rajajinagar 1st Block पर कुछ असामाजिक तत्व महिलाओं के साथ छेड़खानी कर रहे हैं",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_61",
+      "text": "Bellandur Outer Ring Road ke unlit corner par manchale comment baazi kar rahe hain",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_62",
+      "text": "Group of youths making obscene gestures and harassing commuters at Indiranagar 100ft Road",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_63",
+      "text": "Sarjapur Road Junction pe ek aadmi continuously ghoor raha hai aur follow kar raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_64",
+      "text": "बस स्टॉप Indiranagar 100ft Road पर लड़कियों पर अश्लील फब्तियां कसी जा रही हैं",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_65",
+      "text": "Raat ko Malleshwaram 8th Cross par akele chalte waqt do ladke bike se picha kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_66",
+      "text": "Stalker waiting every evening near corner shop at Rajajinagar 1st Block",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_67",
+      "text": "A group of men is stalking and following women near Bellandur Outer Ring Road",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_68",
+      "text": "Malleshwaram 8th Cross के पास एक संदिग्ध व्यक्ति महिलाओं का पीछा कर रहा था",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_69",
+      "text": "Catcalling and eve teasing reported outside metro station near Bellandur Outer Ring Road",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_70",
+      "text": "Inappropriate touching and harassment inside crowded bus stop at Marathahalli Bridge",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_71",
+      "text": "Catcalling and eve teasing reported outside metro station near Hebbal Flyover",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_72",
+      "text": "Rajajinagar 1st Block के पास एक संदिग्ध व्यक्ति महिलाओं का पीछा कर रहा था",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_73",
+      "text": "शाम को MG Road Metro गली में गुजरने पर बदतमीजी और छेड़छाड़ की गई",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_74",
+      "text": "Raat ko MG Road Metro par akele chalte waqt do ladke bike se picha kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_75",
+      "text": "Catcalling and eve teasing reported outside metro station near Rajajinagar 1st Block",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_76",
+      "text": "Marathahalli Bridge ke paas kuch ladke ladkiyon par gande comments pass kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_77",
+      "text": "Raat ko Rajajinagar 1st Block par akele chalte waqt do ladke bike se picha kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_78",
+      "text": "शाम को Kalyan Nagar CMR Road गली में गुजरने पर बदतमीजी और छेड़छाड़ की गई",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_79",
+      "text": "Peecha kar raha tha ek bike wala Jayanagar 4th Block se lekar ghar tak, dar lag raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_80",
+      "text": "Bellandur Outer Ring Road pe chhedkhani kar rhe h ladke",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_81",
+      "text": "Stalker waiting every evening near corner shop at BTM Layout 2nd Stage",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_82",
+      "text": "Indiranagar 100ft Road ke unlit corner par manchale comment baazi kar rahe hain",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_83",
+      "text": "Whitefield IT Corridor pe chhedkhani kar rhe h ladke",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_84",
+      "text": "Unknown person was aggressively chasing a college student at Hebbal Flyover",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_85",
+      "text": "Unknown person was aggressively chasing a college student at Kalyan Nagar CMR Road",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_86",
+      "text": "Inappropriate touching and harassment inside crowded bus stop at Whitefield IT Corridor",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_87",
+      "text": "Whitefield IT Corridor pe ek aadmi continuously ghoor raha hai aur follow kar raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_88",
+      "text": "Unknown person was aggressively chasing a college student at Sarjapur Road Junction",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_89",
+      "text": "BTM Layout 2nd Stage के पास एक संदिग्ध व्यक्ति महिलाओं का पीछा कर रहा था",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_90",
+      "text": "Malleshwaram 8th Cross ke paas kuch ladke ladkiyon par gande comments pass kar rahe the",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_91",
+      "text": "Inappropriate touching and harassment inside crowded bus stop at Malleshwaram 8th Cross",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_92",
+      "text": "Sarjapur Road Junction park ke bahar ladko ka group khada rehta hai aur chhedkhani karta hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_93",
+      "text": "Chedkani ho rahi hai Jayanagar 4th Block bus stand pe, gande ishare kar rahe hain",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_94",
+      "text": "Kalyan Nagar CMR Road pe ek aadmi continuously ghoor raha hai aur follow kar raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_95",
+      "text": "Group of youths making obscene gestures and harassing commuters at Bellandur Outer Ring Road",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_96",
+      "text": "Peecha kar raha tha ek bike wala Hebbal Flyover se lekar ghar tak, dar lag raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_97",
+      "text": "Peecha kar raha tha ek bike wala HSR Layout Sector 2 se lekar ghar tak, dar lag raha hai",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_98",
+      "text": "Koramangala 5th Block pe chhedkhani kar rhe h ladke",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "HARASSMENT_99",
+      "text": "Koramangala 5th Block पार्क के पास गुंडागर्दी और छेड़खानी हो रही है",
+      "category": "HARASSMENT",
+      "language": "Hindi"
+    },
+    {
+      "id": "HARASSMENT_100",
+      "text": "Koramangala 5th Block ke unlit corner par manchale comment baazi kar rahe hain",
+      "category": "HARASSMENT",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_101",
+      "text": "Naali ka dhakkan gayab hai BTM Layout 2nd Stage lane me",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_102",
+      "text": "Naali ka dhakkan gayab hai Malleshwaram 8th Cross lane me",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_103",
+      "text": "Hebbal Flyover की मुख्य सड़क पर स्ट्रीट लाइटें पिछले तीन दिनों से बंद हैं",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_104",
+      "text": "Damaged footpath slabs exposing sharp iron rods at Marathahalli Bridge",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_105",
+      "text": "Deep open manhole without barricade in middle of road at HSR Layout Sector 2",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_106",
+      "text": "Paani bhar gaya hai Hebbal Flyover sadak par traffic ruk gaya hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_107",
+      "text": "Bijli ka taar toota hua latak raha hai Kalyan Nagar CMR Road pe, current ka khatra hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_108",
+      "text": "Paani bhar gaya hai Marathahalli Bridge sadak par traffic ruk gaya hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_109",
+      "text": "High voltage electric wire snapped and hanging dangerously low at MG Road Metro",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_110",
+      "text": "BTM Layout 2nd Stage par pichle 4 din se street light band hai, poora andhera hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_111",
+      "text": "Indiranagar 100ft Road par pichle 4 din se street light band hai, poora andhera hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_112",
+      "text": "Rajajinagar 1st Block पर सीवर का ढक्कन टूटा हुआ है और सड़क धंस रही है",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_113",
+      "text": "HSR Layout Sector 2 चौराहे पर गहरा गड्ढा है, कभी भी बड़ा हादसा हो सकता है",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_114",
+      "text": "Indiranagar 100ft Road transformer se sparks nikal rahe hain dangerous hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_115",
+      "text": "Kalyan Nagar CMR Road par pichle 4 din se street light band hai, poora andhera hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_116",
+      "text": "Deep open manhole without barricade in middle of road at Marathahalli Bridge",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_117",
+      "text": "Naali ka dhakkan gayab hai Sarjapur Road Junction lane me",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_118",
+      "text": "Banashankari 3rd Stage transformer se sparks nikal rahe hain dangerous hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_119",
+      "text": "Banashankari 3rd Stage चौराहे पर गहरा गड्ढा है, कभी भी बड़ा हादसा हो सकता है",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_120",
+      "text": "Damaged footpath slabs exposing sharp iron rods at Rajajinagar 1st Block",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_121",
+      "text": "Paani bhar gaya hai MG Road Metro sadak par traffic ruk gaya hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_122",
+      "text": "Sadak par manhole khula chhod diya hai BTM Layout 2nd Stage crossroad par",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_123",
+      "text": "बिजली का खुला तार सड़क पर गिर गया है Malleshwaram 8th Cross के पास",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_124",
+      "text": "Koramangala 5th Block चौराहे पर गहरा गड्ढा है, कभी भी बड़ा हादसा हो सकता है",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_125",
+      "text": "बिजली का खुला तार सड़क पर गिर गया है Sarjapur Road Junction के पास",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_126",
+      "text": "Severe waterlogging after rain blocking entire street at Whitefield IT Corridor",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_127",
+      "text": "Large pothole causing traffic jam and vehicle damage at Malleshwaram 8th Cross",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_128",
+      "text": "Hebbal Flyover चौराहे पर गहरा गड्ढा है, कभी भी बड़ा हादसा हो सकता है",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_129",
+      "text": "Road pe bohot gehra gaddha hai BTM Layout 2nd Stage ke samne, bike fisal sakti hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_130",
+      "text": "Koramangala 5th Block pe light kharab h rasta andhera h pothole bhi h",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_131",
+      "text": "Malleshwaram 8th Cross par pichle 4 din se street light band hai, poora andhera hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_132",
+      "text": "पानी की मुख्य पाइपलाइन फट गई है Malleshwaram 8th Cross रोड पर",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_133",
+      "text": "Paani bhar gaya hai Jayanagar 4th Block sadak par traffic ruk gaya hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_134",
+      "text": "MG Road Metro transformer se sparks nikal rahe hain dangerous hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_135",
+      "text": "Damaged footpath slabs exposing sharp iron rods at HSR Layout Sector 2",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_136",
+      "text": "Naali ka dhakkan gayab hai HSR Layout Sector 2 lane me",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_137",
+      "text": "पानी की मुख्य पाइपलाइन फट गई है Hebbal Flyover रोड पर",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_138",
+      "text": "पानी की मुख्य पाइपलाइन फट गई है Whitefield IT Corridor रोड पर",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_139",
+      "text": "Severe waterlogging after rain blocking entire street at Koramangala 5th Block",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_140",
+      "text": "Sadak par manhole khula chhod diya hai Jayanagar 4th Block crossroad par",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_141",
+      "text": "बिजली का खुला तार सड़क पर गिर गया है Banashankari 3rd Stage के पास",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_142",
+      "text": "Bijli ka taar toota hua latak raha hai Hebbal Flyover pe, current ka khatra hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_143",
+      "text": "Road pe bohot gehra gaddha hai Malleshwaram 8th Cross ke samne, bike fisal sakti hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_144",
+      "text": "Road pe bohot gehra gaddha hai Hebbal Flyover ke samne, bike fisal sakti hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_145",
+      "text": "Damaged footpath slabs exposing sharp iron rods at Sarjapur Road Junction",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_146",
+      "text": "Bijli ka taar toota hua latak raha hai Rajajinagar 1st Block pe, current ka khatra hai",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_147",
+      "text": "Large pothole causing traffic jam and vehicle damage at Indiranagar 100ft Road",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_148",
+      "text": "ट्रांसफार्मर में शॉर्ट सर्किट होकर चिंगारियां निकल रही हैं Banashankari 3rd Stage पे",
+      "category": "INFRASTRUCTURE",
+      "language": "Hindi"
+    },
+    {
+      "id": "INFRASTRUCTURE_149",
+      "text": "Malleshwaram 8th Cross pe light kharab h rasta andhera h pothole bhi h",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "INFRASTRUCTURE_150",
+      "text": "High voltage electric wire snapped and hanging dangerously low at Whitefield IT Corridor",
+      "category": "INFRASTRUCTURE",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_151",
+      "text": "House burglary attempted in broad daylight at Sarjapur Road Junction",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_152",
+      "text": "Two suspicious masked men roaming around parked cars at Jayanagar 4th Block",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_153",
+      "text": "दुकान का ताला तोड़कर चोरी की घटना हुई Hebbal Flyover में",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_154",
+      "text": "दुकान का ताला तोड़कर चोरी की घटना हुई BTM Layout 2nd Stage में",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_155",
+      "text": "बिना नंबर प्लेट की बाइक पर दो संदिग्ध लोग Jayanagar 4th Block में घरों की रेकी कर रहे हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_156",
+      "text": "Suspicious log ghoom rahe hain Whitefield IT Corridor residential lane me bina number plate bike pe",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_157",
+      "text": "Two suspicious masked men roaming around parked cars at Sarjapur Road Junction",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_158",
+      "text": "Do guton me bhayankar marpeet aur jhagda ho raha hai Banashankari 3rd Stage pe",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_159",
+      "text": "Chain snatching incident happened just now near HSR Layout Sector 2 market",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_160",
+      "text": "Whitefield IT Corridor के नुक्कड़ पर खुलेआम शराब पीकर लोग आने-जाने वालों से झगड़ा कर रहे हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_161",
+      "text": "Raat ko Koramangala 5th Block par khule aam daru pee rahe hain aur gaali galauj kar rahe hain",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_162",
+      "text": "Two suspicious masked men roaming around parked cars at HSR Layout Sector 2",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_163",
+      "text": "Hebbal Flyover पार्क के पास गांजा और नशा बेचने वाले जमा रहते हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_164",
+      "text": "Whitefield IT Corridor बाजार में महिला के गले से सोने की चेन छीनकर बदमाश फरार",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_165",
+      "text": "बिना नंबर प्लेट की बाइक पर दो संदिग्ध लोग Koramangala 5th Block में घरों की रेकी कर रहे हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_166",
+      "text": "Chain snatching incident happened just now near Koramangala 5th Block market",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_167",
+      "text": "Pickpocketing syndicate operating actively near bus stop at Bellandur Outer Ring Road",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_168",
+      "text": "Raat ko Rajajinagar 1st Block par khule aam daru pee rahe hain aur gaali galauj kar rahe hain",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_169",
+      "text": "Koramangala 5th Block बाजार में महिला के गले से सोने की चेन छीनकर बदमाश फरार",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_170",
+      "text": "Chain snatching incident happened just now near MG Road Metro market",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_171",
+      "text": "Kalyan Nagar CMR Road पार्क के पास गांजा और नशा बेचने वाले जमा रहते हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_172",
+      "text": "Whitefield IT Corridor पार्क के पास गांजा और नशा बेचने वाले जमा रहते हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_173",
+      "text": "Marathahalli Bridge पार्क के पास गांजा और नशा बेचने वाले जमा रहते हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_174",
+      "text": "Chain snatching incident happened just now near Jayanagar 4th Block market",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_175",
+      "text": "House burglary attempted in broad daylight at Kalyan Nagar CMR Road",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_176",
+      "text": "Pickpocketing syndicate operating actively near bus stop at Marathahalli Bridge",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_177",
+      "text": "बिना नंबर प्लेट की बाइक पर दो संदिग्ध लोग Rajajinagar 1st Block में घरों की रेकी कर रहे हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_178",
+      "text": "Raat ko HSR Layout Sector 2 par khule aam daru pee rahe hain aur gaali galauj kar rahe hain",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_179",
+      "text": "Suspicious log ghoom rahe hain Banashankari 3rd Stage residential lane me bina number plate bike pe",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_180",
+      "text": "Chain snatching incident happened just now near Sarjapur Road Junction market",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_181",
+      "text": "Chain snatching incident happened just now near Malleshwaram 8th Cross market",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_182",
+      "text": "बिना नंबर प्लेट की बाइक पर दो संदिग्ध लोग Kalyan Nagar CMR Road में घरों की रेकी कर रहे हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_183",
+      "text": "Jayanagar 4th Block pe do ladko ne bike se aakar aunty ki chain snatch kar li",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_184",
+      "text": "दुकान का ताला तोड़कर चोरी की घटना हुई Jayanagar 4th Block में",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_185",
+      "text": "HSR Layout Sector 2 pe do ladko ne bike se aakar aunty ki chain snatch kar li",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_186",
+      "text": "House burglary attempted in broad daylight at Banashankari 3rd Stage",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_187",
+      "text": "House burglary attempted in broad daylight at Marathahalli Bridge",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_188",
+      "text": "Gundagardi chal rahi hai Kalyan Nagar CMR Road tea stall ke pass",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_189",
+      "text": "Pickpocketing syndicate operating actively near bus stop at Hebbal Flyover",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_190",
+      "text": "MG Road Metro me gadiyon ke sheeshe todkar chori karne ki koshish hui",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_191",
+      "text": "Koramangala 5th Block पार्क के पास गांजा और नशा बेचने वाले जमा रहते हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_192",
+      "text": "Pickpocketing syndicate operating actively near bus stop at Jayanagar 4th Block",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_193",
+      "text": "Raat ko Malleshwaram 8th Cross par khule aam daru pee rahe hain aur gaali galauj kar rahe hain",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_194",
+      "text": "Do guton me bhayankar marpeet aur jhagda ho raha hai BTM Layout 2nd Stage pe",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_195",
+      "text": "Gundagardi chal rahi hai Sarjapur Road Junction tea stall ke pass",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_196",
+      "text": "बिना नंबर प्लेट की बाइक पर दो संदिग्ध लोग HSR Layout Sector 2 में घरों की रेकी कर रहे हैं",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_197",
+      "text": "Gundagardi chal rahi hai Indiranagar 100ft Road tea stall ke pass",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "PUBLIC_SAFETY_198",
+      "text": "Marathahalli Bridge बाजार में महिला के गले से सोने की चेन छीनकर बदमाश फरार",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_199",
+      "text": "दुकान का ताला तोड़कर चोरी की घटना हुई MG Road Metro में",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hindi"
+    },
+    {
+      "id": "PUBLIC_SAFETY_200",
+      "text": "House burglary attempted in broad daylight at Bellandur Outer Ring Road",
+      "category": "PUBLIC_SAFETY",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_201",
+      "text": "Whitefield IT Corridor के पास पेड़ की सूखी डालियां पैदल रास्ते पर बिखरी पड़ी हैं",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_202",
+      "text": "Construction debris dumped illegally on vacant plot at Rajajinagar 1st Block",
+      "category": "OTHER",
+      "language": "English"
+    },
+    {
+      "id": "OTHER_203",
+      "text": "Kachre ki gaadi nahi aayi 3 din se Whitefield IT Corridor lane 4 me",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_204",
+      "text": "Lost dog golden retriever found wandering near Kalyan Nagar CMR Road",
+      "category": "OTHER",
+      "language": "English"
+    },
+    {
+      "id": "OTHER_205",
+      "text": "Koramangala 5th Block par footpath pe ped ki daali gir gayi hai safai karwao",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_206",
+      "text": "Awara kutte ghoom rahe hain Rajajinagar 1st Block me aur bike walo ko dauda rahe hain",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_207",
+      "text": "Tree branches trimmed and left lying on sidewalk blocking walk at Koramangala 5th Block",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_208",
+      "text": "Garbage dumping pile not cleared for a week causing foul smell at Malleshwaram 8th Cross",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_209",
+      "text": "Loud music playing after permitted midnight hours near Malleshwaram 8th Cross",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_210",
+      "text": "Lost dog golden retriever found wandering near HSR Layout Sector 2",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_211",
+      "text": "पालतू बिल्ली खो गई है Jayanagar 4th Block सेक्टर 2 से",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_212",
+      "text": "आवारा कुत्तों का झुंड Kalyan Nagar CMR Road में राहगीरों को परेशान कर रहा है",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_213",
+      "text": "Kachre ki gaadi nahi aayi 3 din se BTM Layout 2nd Stage lane 4 me",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_214",
+      "text": "Construction debris dumped illegally on vacant plot at BTM Layout 2nd Stage",
+      "category": "OTHER",
+      "language": "English"
+    },
+    {
+      "id": "OTHER_215",
+      "text": "पालतू बिल्ली खो गई है Kalyan Nagar CMR Road सेक्टर 2 से",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_216",
+      "text": "Construction debris dumped illegally on vacant plot at Whitefield IT Corridor",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_217",
+      "text": "अवैध रूप से निर्माण सामग्री सड़क किनारे जमा कर दी गई है Indiranagar 100ft Road पर",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_218",
+      "text": "Construction debris dumped illegally on vacant plot at MG Road Metro",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_219",
+      "text": "Kalyan Nagar CMR Road par kachra bohot jama ho gaya hai safai nahi hui",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_220",
+      "text": "अवैध रूप से निर्माण सामग्री सड़क किनारे जमा कर दी गई है Rajajinagar 1st Block पर",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_221",
+      "text": "Loud music playing after permitted midnight hours near MG Road Metro",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_222",
+      "text": "Ek chota kutta ghoom raha hai collar laga hai HSR Layout Sector 2 ke paas",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_223",
+      "text": "Hebbal Flyover par kachra bohot jama ho gaya hai safai nahi hui",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_224",
+      "text": "अवैध रूप से निर्माण सामग्री सड़क किनारे जमा कर दी गई है Banashankari 3rd Stage पर",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_225",
+      "text": "Whitefield IT Corridor पर पिछले एक हफ्ते से कचरा नहीं उठाया गया है, बदबू आ रही है",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_226",
+      "text": "Hebbal Flyover me raat ko 1 baje tak loud speaker baj raha hai",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_227",
+      "text": "Tree branches trimmed and left lying on sidewalk blocking walk at Bellandur Outer Ring Road",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_228",
+      "text": "Marathahalli Bridge के पास पेड़ की सूखी डालियां पैदल रास्ते पर बिखरी पड़ी हैं",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_229",
+      "text": "Kachre ki gaadi nahi aayi 3 din se Hebbal Flyover lane 4 me",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_230",
+      "text": "Tree branches trimmed and left lying on sidewalk blocking walk at Indiranagar 100ft Road",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_231",
+      "text": "BTM Layout 2nd Stage गली में पानी का छिड़काव नहीं हुआ धूल उड़ रही है",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_232",
+      "text": "Loud music playing after permitted midnight hours near Rajajinagar 1st Block",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_233",
+      "text": "Kachre ki gaadi nahi aayi 3 din se Kalyan Nagar CMR Road lane 4 me",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_234",
+      "text": "HSR Layout Sector 2 par kachra bohot jama ho gaya hai safai nahi hui",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_235",
+      "text": "Bellandur Outer Ring Road के पास पेड़ की सूखी डालियां पैदल रास्ते पर बिखरी पड़ी हैं",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_236",
+      "text": "BTM Layout 2nd Stage के पास पेड़ की सूखी डालियां पैदल रास्ते पर बिखरी पड़ी हैं",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_237",
+      "text": "पालतू बिल्ली खो गई है HSR Layout Sector 2 सेक्टर 2 से",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_238",
+      "text": "अवैध रूप से निर्माण सामग्री सड़क किनारे जमा कर दी गई है Kalyan Nagar CMR Road पर",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_239",
+      "text": "पालतू बिल्ली खो गई है Bellandur Outer Ring Road सेक्टर 2 से",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_240",
+      "text": "Tree branches trimmed and left lying on sidewalk blocking walk at Marathahalli Bridge",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_241",
+      "text": "Ek chota kutta ghoom raha hai collar laga hai MG Road Metro ke paas",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_242",
+      "text": "देर रात तक तेज आवाज में डीजे बज रहा है Marathahalli Bridge के पास",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_243",
+      "text": "BTM Layout 2nd Stage khali plot par malba phek rahe hain log",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_244",
+      "text": "Loud music playing after permitted midnight hours near Marathahalli Bridge",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_245",
+      "text": "BTM Layout 2nd Stage par footpath pe ped ki daali gir gayi hai safai karwao",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_246",
+      "text": "Lost dog golden retriever found wandering near MG Road Metro",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_247",
+      "text": "Kalyan Nagar CMR Road khali plot par malba phek rahe hain log",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_248",
+      "text": "पालतू बिल्ली खो गई है Hebbal Flyover सेक्टर 2 से",
+      "category": "OTHER",
+      "language": "Hindi"
+    },
+    {
+      "id": "OTHER_249",
+      "text": "Whitefield IT Corridor par kachra bohot jama ho gaya hai safai nahi hui",
+      "category": "OTHER",
+      "language": "Hinglish"
+    },
+    {
+      "id": "OTHER_250",
+      "text": "Construction debris dumped illegally on vacant plot at Marathahalli Bridge",
+      "category": "OTHER",
+      "language": "Hinglish"
+    }
+  ]
+}
