@@ -13,6 +13,7 @@ export const ProfileStackNavigator = () => {
 
   return (
     <Stack.Navigator
+      initialRouteName="ProfileMain"
       screenOptions={{
         headerStyle: { backgroundColor: colors.tabBarBg },
         headerTintColor: colors.textPrimary,

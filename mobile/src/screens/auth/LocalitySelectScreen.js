@@ -80,6 +80,16 @@ export const LocalitySelectScreen = ({ navigation }) => {
     dispatch(updateUserLocality(localityDoc));
     if (gpsCoords) {
       dispatch(setLiveGpsLocation(gpsCoords));
+    } else if (localityDoc?.centerLatitude && localityDoc?.centerLongitude) {
+      dispatch(
+        setLiveGpsLocation({
+          latitude: localityDoc.centerLatitude,
+          longitude: localityDoc.centerLongitude,
+          localityName: localityDoc.name,
+          source: 'MANUAL_SELECT',
+          status: 'MANUAL'
+        })
+      );
     }
     navigation.goBack();
   };

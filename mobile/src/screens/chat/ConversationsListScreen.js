@@ -8,7 +8,8 @@ import {
   TouchableOpacity,
   RefreshControl
 } from 'react-native';
-import { useSelector, useDispatch } from 'react-redux';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
@@ -20,12 +21,11 @@ import chatSocket from '../../services/chatSocket.js';
 import { formatDate } from '../../utils/formatters.js';
 
 export const ConversationsListScreen = ({ navigation }) => {
-  const { colors, typography, spacing } = useTheme();
+  const { colors, typography } = useTheme();
   const currentUser = useSelector((state) => state.auth.user);
-  const currentLocality =
-    useSelector((state) => state.locality.currentLocality) ||
-    useSelector((state) => state.locality.selectedLocality) ||
-    currentUser?.locality;
+  const currentLocality = useSelector(
+    (state) => state.locality.currentLocality || state.locality.selectedLocality || state.auth.user?.locality
+  );
 
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -53,7 +53,6 @@ export const ConversationsListScreen = ({ navigation }) => {
     return unsubscribeFocus;
   }, [fetchConversations, navigation]);
 
-  // Connect socket and listen for incoming messages to refresh conversation preview & badges
   useEffect(() => {
     chatSocket.connect();
 
@@ -63,17 +62,9 @@ export const ConversationsListScreen = ({ navigation }) => {
       }
     });
 
-    const unsubDirectMsg = chatSocket.on('receive_direct_message', () => {
-      fetchConversations();
-    });
-
-    const unsubSentMsg = chatSocket.on('direct_message_sent', () => {
-      fetchConversations();
-    });
-
-    const unsubRead = chatSocket.on('direct_messages_read', () => {
-      fetchConversations();
-    });
+    const unsubDirectMsg = chatSocket.on('receive_direct_message', () => fetchConversations());
+    const unsubSentMsg = chatSocket.on('direct_message_sent', () => fetchConversations());
+    const unsubRead = chatSocket.on('direct_messages_read', () => fetchConversations());
 
     return () => {
       unsubLocalityPresence();
@@ -88,9 +79,8 @@ export const ConversationsListScreen = ({ navigation }) => {
     fetchConversations();
   };
 
-  const handleOpenLocalityChat = () => {
-    navigation.navigate('DiscussionThreads');
-  };
+  const handleOpenLocalityChat = () => navigation.navigate('DiscussionThreads');
+  const handleOpenMembersDirectory = () => navigation.navigate('GroupMembers');
 
   const handleOpenDirectChat = (conv) => {
     const peer = conv.user;
@@ -103,47 +93,41 @@ export const ConversationsListScreen = ({ navigation }) => {
     });
   };
 
-  const handleOpenMembersDirectory = () => {
-    navigation.navigate('GroupMembers');
-  };
-
   const renderConversationItem = ({ item }) => {
     const peer = item.user;
     if (!peer) return null;
     const isUnread = item.unreadCount > 0;
 
     return (
-      <TouchableOpacity
-        activeOpacity={0.7}
-        onPress={() => handleOpenDirectChat(item)}
-      >
+      <TouchableOpacity activeOpacity={0.75} onPress={() => handleOpenDirectChat(item)}>
         <AppCard
           style={[
             styles.convCard,
             {
-              backgroundColor: isUnread ? (colors.card || '#F8FAFC') : colors.surface,
+              backgroundColor: isUnread ? colors.surfaceElevated || colors.surface : colors.surface,
               borderColor: isUnread ? colors.primary : colors.border
             }
           ]}
         >
           <View style={styles.convRow}>
-            {/* Avatar */}
-            <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            <LinearGradient
+              colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+              style={styles.avatar}
+            >
               <Text style={styles.avatarText}>
                 {peer.fullName ? peer.fullName[0].toUpperCase() : '?'}
               </Text>
-            </View>
+            </LinearGradient>
 
-            {/* Content */}
             <View style={{ flex: 1, marginLeft: 12 }}>
               <View style={styles.nameRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
                   <Text
                     style={[
                       typography.subtitle,
                       {
                         color: colors.textPrimary,
-                        fontWeight: isUnread ? '800' : '600'
+                        fontWeight: isUnread ? '800' : '700'
                       }
                     ]}
                     numberOfLines={1}
@@ -151,13 +135,13 @@ export const ConversationsListScreen = ({ navigation }) => {
                     {peer.fullName}
                   </Text>
                   {peer.verificationStatus === 'VERIFIED' && (
-                    <Text style={{ color: '#059669', fontSize: 11, marginLeft: 4, fontWeight: '800' }}>✓</Text>
+                    <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
                   )}
                   {peer.role === 'POLICE_ADMIN' && (
-                    <Text style={{ fontSize: 12, marginLeft: 4 }}>👮</Text>
+                    <Ionicons name="shield-half" size={14} color={colors.info} style={{ marginLeft: 4 }} />
                   )}
                   {peer.role === 'MODERATOR' && (
-                    <Text style={{ fontSize: 12, marginLeft: 4 }}>🛡️</Text>
+                    <Ionicons name="ribbon" size={14} color={colors.warning} style={{ marginLeft: 4 }} />
                   )}
                 </View>
 
@@ -180,10 +164,12 @@ export const ConversationsListScreen = ({ navigation }) => {
                   {item.lastMessage?.text || 'Sent an attachment'}
                 </Text>
 
-                {isUnread && (
+                {isUnread ? (
                   <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}>
                     <Text style={styles.unreadBadgeText}>{item.unreadCount}</Text>
                   </View>
+                ) : (
+                  <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
                 )}
               </View>
             </View>
@@ -196,109 +182,132 @@ export const ConversationsListScreen = ({ navigation }) => {
   return (
     <AppBackground>
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        {/* Locality Group Chat Featured Card */}
         <View style={styles.topSection}>
-          <AppCard
-            style={[
-              styles.groupCard,
-              { backgroundColor: colors.surface, borderColor: colors.primary }
-            ]}
-            onPress={handleOpenLocalityChat}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={[styles.groupIconBox, { backgroundColor: colors.primaryLight }]}>
-                <Ionicons name="shield-checkmark" size={24} color={colors.secondary} />
-              </View>
-
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text
-                  style={[typography.h3, { color: colors.textPrimary, flex: 1, marginRight: 8 }]}
-                  numberOfLines={1}
+          {/* Featured Locality Community Group Banner */}
+          <TouchableOpacity activeOpacity={0.9} onPress={handleOpenLocalityChat}>
+            <LinearGradient
+              colors={colors.gradientCard || ['#2D151E', '#1F1117']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.groupCard, { borderColor: colors.primary + '55' }]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <LinearGradient
+                  colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                  style={styles.groupIconBox}
                 >
-                  {currentLocality?.name || 'Locality'} Community Group
-                </Text>
-                <View style={styles.livePresencePill}>
-                  <View style={styles.greenDot} />
-                  <Text style={styles.livePresenceText}>
-                    {activeLocalityMembers > 0 ? `${activeLocalityMembers} Online` : 'Active'}
+                  <Ionicons name="shield-checkmark" size={24} color="#FFFFFF" />
+                </LinearGradient>
+
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      style={[typography.h3, { color: colors.textPrimary, flex: 1, marginRight: 8 }]}
+                      numberOfLines={1}
+                    >
+                      {currentLocality?.name || 'Locality'} Circle
+                    </Text>
+                    <View
+                      style={[
+                        styles.livePresencePill,
+                        { backgroundColor: colors.successBg, borderColor: colors.success + '44' }
+                      ]}
+                    >
+                      <View style={[styles.greenDot, { backgroundColor: colors.success }]} />
+                      <Text style={[styles.livePresenceText, { color: colors.success }]}>
+                        {activeLocalityMembers > 0 ? `${activeLocalityMembers} Online` : 'Active'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 3, lineHeight: 17 }]}>
+                    Verified neighborhood safety alerts, ward updates & responder broadcasts.
                   </Text>
                 </View>
               </View>
 
-              <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-                Verified neighborhood safety alerts, announcements & responder broadcasts.
-              </Text>
-            </View>
-          </View>
+              <View style={[styles.groupCardFooter, { borderTopColor: colors.divider }]}>
+                <TouchableOpacity
+                  style={styles.groupFooterBtn}
+                  onPress={handleOpenMembersDirectory}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="people-outline" size={16} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.groupFooterBtnText, { color: colors.primary }]}>
+                    Members Directory
+                  </Text>
+                </TouchableOpacity>
 
-          <View style={[styles.groupCardFooter, { borderTopColor: colors.divider }]}>
+                <TouchableOpacity onPress={handleOpenLocalityChat} activeOpacity={0.85}>
+                  <LinearGradient
+                    colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.openChatBtn}
+                  >
+                    <Text style={styles.openChatBtnText}>Open Chat</Text>
+                    <Ionicons name="arrow-forward" size={14} color="#FFFFFF" style={{ marginLeft: 5 }} />
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          {/* Clean Themed Shortcuts Row */}
+          <View style={styles.shortcutsRow}>
             <TouchableOpacity
-              style={styles.groupFooterBtn}
-              onPress={handleOpenMembersDirectory}
+              style={[styles.shortcutBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => navigation.navigate('NoticeBoard')}
+              activeOpacity={0.75}
             >
-              <Text style={[styles.groupFooterBtnText, { color: colors.primary }]}>
-                👥 View Members Directory
-              </Text>
+              <View style={[styles.shortcutIconWrap, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="megaphone-outline" size={16} color={colors.primary} />
+              </View>
+              <Text style={[styles.shortcutText, { color: colors.textPrimary }]}>Safety Bulletins</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.openChatBtn, { backgroundColor: colors.primary }]}
-              onPress={handleOpenLocalityChat}
+              style={[styles.shortcutBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => navigation.navigate('Notifications')}
+              activeOpacity={0.75}
             >
-              <Text style={styles.openChatBtnText}>Enter Group Chat →</Text>
+              <View style={[styles.shortcutIconWrap, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="notifications-outline" size={16} color={colors.primary} />
+              </View>
+              <Text style={[styles.shortcutText, { color: colors.textPrimary }]}>Alert Feed</Text>
             </TouchableOpacity>
           </View>
-        </AppCard>
 
-        {/* Quick Shortcuts Row */}
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-          <TouchableOpacity
-            style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}
-            onPress={() => navigation.navigate('NoticeBoard')}
-          >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>📢 Safety Bulletins</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}
-            onPress={() => navigation.navigate('Notifications')}
-          >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>🔔 Notifications</Text>
-          </TouchableOpacity>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[typography.h3, { color: colors.textPrimary }]}>Direct Messages</Text>
+            <TouchableOpacity onPress={handleOpenMembersDirectory} style={styles.newChatPill}>
+              <Ionicons name="add-circle-outline" size={16} color={colors.primary} style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '700' }}>New Chat</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Section Header */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={[typography.h3, { color: colors.textPrimary }]}>Direct Messages</Text>
-          <TouchableOpacity onPress={handleOpenMembersDirectory}>
-            <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '700' }}>
-              + New Chat
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Conversations List */}
-      {loading ? (
-        <LoadingIndicator message="Loading direct chats..." />
-      ) : (
-        <FlatList
-          data={conversations}
-          keyExtractor={(item) => item.conversationId}
-          renderItem={renderConversationItem}
-          contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={
-            <EmptyState
-              title="No Direct Messages Yet"
-              description="Start a private conversation with a verified neighbor, community moderator, or police officer."
-              actionLabel="Find Verified Members"
-              onAction={handleOpenMembersDirectory}
-            />
-          }
-        />
-      )}
-    </SafeAreaView>
+        {loading ? (
+          <LoadingIndicator message="Loading direct chats..." />
+        ) : (
+          <FlatList
+            data={conversations}
+            keyExtractor={(item) => item.conversationId}
+            renderItem={renderConversationItem}
+            contentContainerStyle={styles.listContent}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            ListEmptyComponent={
+              <EmptyState
+                icon="💬"
+                title="No Direct Messages Yet"
+                description="Start a secure 1-to-1 chat with a verified neighbor, moderator, or police responder."
+                actionLabel="Browse Verified Members"
+                onAction={handleOpenMembersDirectory}
+              />
+            }
+          />
+        )}
+      </SafeAreaView>
     </AppBackground>
   );
 };
@@ -307,68 +316,91 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   topSection: { padding: 14, paddingBottom: 6 },
   groupCard: {
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    marginBottom: 14
+    padding: 15,
+    borderRadius: 18,
+    borderWidth: 1.2,
+    marginBottom: 12
   },
   groupIconBox: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center'
   },
   livePresencePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1
   },
   greenDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#16A34A',
-    marginRight: 4
+    marginRight: 5
   },
   livePresenceText: {
-    color: '#15803D',
     fontSize: 10,
-    fontWeight: '700'
+    fontWeight: '800'
   },
   groupCardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E2E8F0'
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth
   },
-  groupFooterBtn: { paddingVertical: 4 },
-  groupFooterBtnText: { fontSize: 12, fontWeight: '700' },
+  groupFooterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4
+  },
+  groupFooterBtnText: { fontSize: 13, fontWeight: '700' },
   openChatBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12
   },
   openChatBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  shortcutsRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  shortcutBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  shortcutIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8
+  },
+  shortcutText: { fontSize: 13, fontWeight: '700' },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 6,
     marginBottom: 8
   },
-  listContent: { paddingHorizontal: 14, paddingBottom: 24 },
+  newChatPill: { flexDirection: 'row', alignItems: 'center' },
+  listContent: { paddingHorizontal: 14, paddingBottom: 28, flexGrow: 1 },
   convCard: {
-    padding: 12,
-    borderRadius: 10,
+    padding: 13,
+    borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 8
+    marginBottom: 10
   },
   convRow: { flexDirection: 'row', alignItems: 'center' },
   avatar: {

@@ -11,7 +11,7 @@ export const AppCard = ({ children, onPress, style, variant = 'elevated' }) => {
       backgroundColor: colors.surface,
       borderColor: colors.border,
       borderWidth: 1,
-      borderRadius: spacing.borderRadius.lg,
+      borderRadius: 18,
       padding: spacing.base
     },
     variant === 'elevated' && styles.shadow,

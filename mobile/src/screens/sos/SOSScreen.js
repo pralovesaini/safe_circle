@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   StyleSheet,
@@ -12,6 +12,8 @@ import {
   Modal,
   ActivityIndicator
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSelector, useDispatch } from 'react-redux';
 import { useIsFocused } from '@react-navigation/native';
 import { useTheme } from '../../theme/ThemeContext.js';
@@ -51,7 +53,9 @@ export const SOSScreen = ({ navigation, route }) => {
   const dispatch = useDispatch();
 
   const user = useSelector((state) => state.auth.user);
-  const selectedLocality = useSelector((state) => state.locality.selectedLocality) || user?.locality;
+  const selectedLocality = useSelector(
+    (state) => state.locality.selectedLocality || state.locality.currentLocality || state.auth.user?.locality
+  );
   const liveGpsLocation = useSelector((state) => state.locality.liveGpsLocation);
   const currentAlert = useSelector((state) => state.sos.currentAlert);
   const conversationMessages = useSelector((state) => state.sos.conversation.messages);
@@ -212,8 +216,17 @@ export const SOSScreen = ({ navigation, route }) => {
     }
   };
 
-  // Trigger SOS alert immediately with fresh real-time GPS
+  useEffect(() => {
+    if (route?.params?.openConfirm && !currentAlert) {
+      setActiveTab('SOS');
+      setShowConfirmModal(true);
+      navigation.setParams({ openConfirm: false });
+    }
+  }, [route?.params?.openConfirm, currentAlert, navigation]);
+
+  // Trigger SOS alert immediately with non-blocking GPS lookup (max 2s cap)
   const handleTriggerSos = async () => {
+    if (triggering) return;
     setTriggering(true);
     setShowConfirmModal(false);
     try {
@@ -221,34 +234,39 @@ export const SOSScreen = ({ navigation, route }) => {
       let lon = activeLon;
 
       if (isPreciseLocation) {
-        const fresh = await acquireGps();
-        if (fresh?.latitude && fresh?.longitude) {
-          lat = fresh.latitude;
-          lon = fresh.longitude;
-        }
+        try {
+          const fresh = await Promise.race([
+            acquireGps(),
+            new Promise((resolve) => setTimeout(() => resolve(null), 2000))
+          ]);
+          if (fresh?.latitude && fresh?.longitude) {
+            lat = fresh.latitude;
+            lon = fresh.longitude;
+          }
+        } catch (e) {}
       }
 
       const validLocalityId =
         (user?.locality?._id || user?.locality) ||
-        (selectedLocality?._id !== 'real_gps_loc' ? selectedLocality?._id : undefined);
+        (selectedLocality?._id && selectedLocality._id !== 'real_gps_loc' ? selectedLocality._id : undefined);
 
       const result = await sosApi.createSosAlert({
         latitude: isPreciseLocation ? lat : null,
         longitude: isPreciseLocation ? lon : null,
         emergencyType: selectedType,
-        isPreciseLocationAvailable: isPreciseLocation,
+        isPreciseLocationAvailable: isPreciseLocation && lat != null && lon != null,
         localityId: validLocalityId
       });
 
       if (result?.alert) {
         dispatch(setCurrentAlert(result.alert));
         Alert.alert(
-          '🚨 SOS ALERT BROADCASTED',
-          'Emergency alert confirmed by server. Trusted contacts and verified nearby responders have been notified.'
+          'SOS Alert Broadcasted',
+          'Emergency alert confirmed by server. Trusted contacts and nearby verified responders have been alerted.'
         );
       }
     } catch (err) {
-      Alert.alert('SOS Activation Failed', err.message || 'Could not broadcast SOS. Please call 112 directly.');
+      Alert.alert('SOS Activation Failed', err?.message || 'Could not broadcast SOS. Please dial 112 directly.');
     } finally {
       setTriggering(false);
     }
@@ -577,26 +595,38 @@ export const SOSScreen = ({ navigation, route }) => {
                   Press the SOS button below in case of urgent physical danger, medical emergency, or accident.
                 </Text>
 
-                <TouchableOpacity
-                  style={[styles.bigSosButton, { backgroundColor: colors.emergency }]}
-                  onPress={() => setShowConfirmModal(true)}
-                  activeOpacity={0.85}
-                  disabled={triggering}
-                >
-                  {triggering ? (
-                    <ActivityIndicator size="large" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Text style={{ fontSize: 56 }}>🆘</Text>
-                      <Text style={styles.sosButtonText}>ACTIVATE SOS</Text>
-                      <Text style={styles.sosButtonSubtext}>Tap to Trigger Emergency</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                <View style={styles.sosHaloOuter}>
+                  <TouchableOpacity
+                    onPress={() => setShowConfirmModal(true)}
+                    activeOpacity={0.85}
+                    disabled={triggering}
+                    accessibilityLabel="Activate Emergency SOS"
+                  >
+                    <LinearGradient
+                      colors={colors.gradientDanger || ['#FF5C77', '#C81938']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.bigSosButton}
+                    >
+                      {triggering ? (
+                        <>
+                          <ActivityIndicator size="large" color="#FFFFFF" />
+                          <Text style={[styles.sosButtonSubtext, { marginTop: 10 }]}>Sending SOS Alert...</Text>
+                        </>
+                      ) : (
+                        <>
+                          <MaterialCommunityIcons name="alarm-light-outline" size={48} color="#FFFFFF" />
+                          <Text style={styles.sosButtonText}>ACTIVATE SOS</Text>
+                          <Text style={styles.sosButtonSubtext}>Tap to Trigger Emergency</Text>
+                        </>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+                </View>
 
                 <View style={styles.guidanceBox}>
                   <Text style={[typography.caption, { color: colors.textMuted, textAlign: 'center' }]}>
-                    🛡️ Accidental activation safeguard: A confirmation step will appear before notifying community responders.
+                    Accidental activation safeguard: A quick confirmation step will appear before alerting responders.
                   </Text>
                 </View>
               </View>
@@ -606,74 +636,96 @@ export const SOSScreen = ({ navigation, route }) => {
       </ScrollView>
 
       {/* Confirmation Modal to Prevent Accidental Activation */}
-      <Modal visible={showConfirmModal} transparent animationType="fade">
+      <Modal
+        visible={showConfirmModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowConfirmModal(false)}
+      >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
-            <Text style={{ fontSize: 40, textAlign: 'center', marginBottom: 8 }}>⚠️</Text>
-            <Text style={[typography.h2, { color: colors.emergency, textAlign: 'center' }]}>
-              Confirm Emergency SOS
-            </Text>
-            <Text style={[typography.body, { color: colors.textSecondary, textAlign: 'center', marginVertical: 8 }]}>
-              Are you in immediate danger? This will broadcast an emergency signal to trusted contacts and nearby verified community responders.
-            </Text>
-
-            {/* Emergency Type Selector */}
-            <Text style={[typography.subtitle, { color: colors.textPrimary, marginTop: 8 }]}>
-              Select Emergency Type:
-            </Text>
-            <View style={styles.typeGrid}>
-              {EMERGENCY_TYPES.map((t) => (
-                <TouchableOpacity
-                  key={t.id}
-                  style={[
-                    styles.typeBtn,
-                    { borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
-                    selectedType === t.id && { borderColor: colors.emergency, backgroundColor: colors.emergencyBg }
-                  ]}
-                  onPress={() => setSelectedType(t.id)}
-                >
-                  <Text style={{ fontSize: 18 }}>{t.icon}</Text>
-                  <Text
-                    style={[
-                      styles.typeLabel,
-                      { color: selectedType === t.id ? colors.emergency : colors.textPrimary },
-                      selectedType === t.id && { fontWeight: '700' }
-                    ]}
-                  >
-                    {t.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* GPS Preference */}
-            <TouchableOpacity
-              style={styles.gpsRow}
-              onPress={() => setIsPreciseLocation(!isPreciseLocation)}
-            >
-              <Text style={{ fontSize: 18 }}>{isPreciseLocation ? '☑️' : '◻️'}</Text>
-              <Text style={[typography.caption, { color: colors.textPrimary, marginLeft: 8 }]}>
-                Share precise GPS location if permitted (Otherwise uses general locality)
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: colors.surfaceElevated || colors.surface, borderColor: colors.border, borderWidth: 1 }
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <View style={[styles.modalIconWrap, { backgroundColor: colors.emergencyBg }]}>
+                <Ionicons name="warning" size={28} color={colors.emergency} />
+              </View>
+              <Text style={[typography.h2, { color: colors.emergency, textAlign: 'center' }]}>
+                Confirm Emergency SOS
               </Text>
-            </TouchableOpacity>
+              <Text style={[typography.bodySmall, { color: colors.textSecondary, textAlign: 'center', marginVertical: 8 }]}>
+                Are you in immediate danger? This will broadcast an emergency alert to trusted contacts and nearby responders.
+              </Text>
 
-            {/* Modal Buttons */}
-            <View style={styles.modalBtnRow}>
-              <AppButton
-                title="Cancel"
-                variant="outline"
-                size="md"
-                onPress={() => setShowConfirmModal(false)}
-                style={{ flex: 1, marginRight: 8 }}
-              />
-              <AppButton
-                title="🚨 ACTIVATE NOW"
-                variant="danger"
-                size="md"
-                onPress={handleTriggerSos}
-                style={{ flex: 1.2 }}
-              />
-            </View>
+              {/* Emergency Type Selector */}
+              <Text style={[typography.subtitle, { color: colors.textPrimary, marginTop: 8 }]}>
+                Select Emergency Type:
+              </Text>
+              <View style={styles.typeGrid}>
+                {EMERGENCY_TYPES.map((t) => (
+                  <TouchableOpacity
+                    key={t.id}
+                    style={[
+                      styles.typeBtn,
+                      { borderColor: colors.border, backgroundColor: colors.surfaceSecondary },
+                      selectedType === t.id && { borderColor: colors.emergency, backgroundColor: colors.emergencyBg }
+                    ]}
+                    onPress={() => setSelectedType(t.id)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={{ fontSize: 18 }}>{t.icon}</Text>
+                    <Text
+                      style={[
+                        styles.typeLabel,
+                        { color: selectedType === t.id ? colors.emergency : colors.textPrimary },
+                        selectedType === t.id && { fontWeight: '700' }
+                      ]}
+                    >
+                      {t.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {/* GPS Preference */}
+              <TouchableOpacity
+                style={styles.gpsRow}
+                onPress={() => setIsPreciseLocation(!isPreciseLocation)}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name={isPreciseLocation ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={isPreciseLocation ? colors.primary : colors.textMuted}
+                />
+                <Text style={[typography.caption, { color: colors.textPrimary, marginLeft: 8, flex: 1 }]}>
+                  Share live GPS location if permitted (otherwise uses locality)
+                </Text>
+              </TouchableOpacity>
+
+              {/* Modal Buttons */}
+              <View style={styles.modalBtnRow}>
+                <AppButton
+                  title="Cancel"
+                  variant="outline"
+                  size="md"
+                  onPress={() => setShowConfirmModal(false)}
+                  style={{ flex: 1, marginRight: 8 }}
+                />
+                <AppButton
+                  title="ACTIVATE NOW"
+                  variant="danger"
+                  size="md"
+                  loading={triggering}
+                  onPress={handleTriggerSos}
+                  style={{ flex: 1.2 }}
+                  icon={<Ionicons name="alert-circle" size={17} color="#FFFFFF" />}
+                />
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -699,20 +751,32 @@ const styles = StyleSheet.create({
   },
   triggerArea: {
     alignItems: 'center',
-    paddingVertical: 24
+    paddingVertical: 20
+  },
+  sosHaloOuter: {
+    width: 230,
+    height: 230,
+    borderRadius: 115,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 77, 109, 0.28)',
+    backgroundColor: 'rgba(255, 77, 109, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 14
   },
   bigSosButton: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
+    width: 196,
+    height: 196,
+    borderRadius: 98,
+    borderWidth: 4,
+    borderColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 8,
-    shadowColor: '#DC2626',
+    elevation: 10,
+    shadowColor: '#C81938',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    marginVertical: 16
+    shadowOpacity: 0.45,
+    shadowRadius: 14
   },
   sosButtonText: {
     color: '#FFFFFF',
@@ -791,17 +855,27 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.68)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20
+    padding: 18
   },
   modalCard: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 400,
+    maxHeight: '88%',
     padding: 20,
-    borderRadius: 16,
+    borderRadius: 22,
     elevation: 10
+  },
+  modalIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 10
   },
   typeGrid: {
     flexDirection: 'row',

@@ -29,6 +29,7 @@ export const lightColors = {
   surface: '#FFFFFF',        // Crisp White Card Surface
   surfaceSecondary: '#F8EAEE', // Tinted Rose Tile Surface
   surfaceElevated: '#FFFFFF',
+  inputBg: '#FAF0F3',
   card: '#FFFFFF',
   border: '#F0D7DE',         // Delicate Rose Border
   divider: '#F3DFE5',
@@ -46,57 +47,59 @@ export const lightColors = {
   tabBarInactive: '#7E656D',
 
   // Gradients
+  gradientBg: ['#FFF7F9', '#FCF5F6', '#F8EAEE'],
   gradientPrimary: ['#A41D3D', '#C23B5A'],
   gradientDanger: ['#C81938', '#991129'],
   gradientCard: ['#FFFFFF', '#FDF1F4']
 };
 
 export const darkColors = {
-  // Brand Primary & Secondary (cosmic violet-magenta glow palette)
-  primary: '#8B5CF6',        // Vibrant Royal Violet
-  primaryLight: 'rgba(139, 92, 246, 0.22)',
-  primaryDark: '#6D28D9',
-  secondary: '#EC4899',      // Luminous Magenta Pink
-  secondaryLight: 'rgba(236, 72, 153, 0.18)',
-  secondaryDark: '#BE185D',
+  // Brand Primary & Secondary (Plum-Obsidian & Coral Crimson-Rose Safety System)
+  primary: '#F46484',        // Soft Luminous Coral Rose
+  primaryLight: '#381521',   // Deep Wine Tint
+  primaryDark: '#FB8FA8',
+  secondary: '#E13B62',      // Rich Berry Crimson
+  secondaryLight: '#2B131C',
+  secondaryDark: '#B91C47',
 
   // Status & Emergency
-  emergency: '#F43F5E',
-  emergencyBg: 'rgba(244, 63, 94, 0.18)',
-  danger: '#FB7185',
-  dangerBg: 'rgba(244, 63, 94, 0.16)',
+  emergency: '#FF4D6D',
+  emergencyBg: 'rgba(255, 77, 109, 0.16)',
+  danger: '#FF5C77',
+  dangerBg: 'rgba(255, 92, 119, 0.16)',
   warning: '#FBBF24',
-  warningBg: 'rgba(245, 158, 11, 0.18)',
-  success: '#10B981',
-  successBg: 'rgba(16, 185, 129, 0.18)',
-  info: '#38BDF8',
-  infoBg: 'rgba(56, 189, 248, 0.18)',
+  warningBg: 'rgba(245, 158, 11, 0.16)',
+  success: '#34D399',
+  successBg: 'rgba(16, 185, 129, 0.16)',
+  info: '#60A5FA',
+  infoBg: 'rgba(59, 130, 246, 0.16)',
 
-  // Neutrals / Translucent Glass Surfaces over cosmic silk background
-  background: '#090616',     // Deep Midnight Cosmic Indigo
-  surface: 'rgba(24, 17, 46, 0.84)',        // Frosted Dark Violet Glass Card
-  surfaceSecondary: 'rgba(38, 27, 72, 0.90)',
-  surfaceElevated: '#1D1438',
-  inputBg: 'rgba(13, 9, 28, 0.78)',
-  card: 'rgba(24, 17, 46, 0.84)',
-  border: 'rgba(167, 139, 250, 0.28)',
-  divider: 'rgba(167, 139, 250, 0.16)',
+  // Neutrals / Deep Plum Surfaces
+  background: '#130B0E',     // Deep Plum-Obsidian
+  surface: '#1E1217',        // Plum-Wine Card Surface
+  surfaceSecondary: '#29171E',
+  surfaceElevated: '#26151C',
+  inputBg: '#170E12',
+  card: '#1E1217',
+  border: 'rgba(244, 114, 144, 0.22)',
+  divider: 'rgba(244, 114, 144, 0.13)',
 
   // Typography
-  textPrimary: '#FFFFFF',
-  textSecondary: '#C8BFE6',
-  textMuted: '#8F84B8',
-  textInverse: '#090616',
+  textPrimary: '#FDF6F8',
+  textSecondary: '#D8BFC7',
+  textMuted: '#A1828D',
+  textInverse: '#1E1216',
 
   // Navigation
-  tabBarBg: '#0D0820',
-  tabBarBorder: 'rgba(167, 139, 250, 0.22)',
-  tabBarActive: '#EC4899',
-  tabBarInactive: '#9B90C2',
+  tabBarBg: '#180E12',
+  tabBarBorder: 'rgba(244, 114, 144, 0.18)',
+  tabBarActive: '#F46484',
+  tabBarInactive: '#9E828C',
 
-  // Gradients
-  gradientPrimary: ['#7C3AED', '#DB2777'],
-  gradientDanger: ['#F43F5E', '#BE123C'],
-  gradientCard: ['rgba(124, 58, 237, 0.36)', 'rgba(219, 39, 119, 0.24)']
+  // Smooth Rose-Crimson Gradients
+  gradientBg: ['#1C0E14', '#130B0E', '#0E070A'],
+  gradientPrimary: ['#F46484', '#C81938'],
+  gradientDanger: ['#FF5C77', '#C81938'],
+  gradientCard: ['#2D151E', '#1F1117']
 };
 

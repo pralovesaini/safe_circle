@@ -1,23 +1,34 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 import { lightColors, darkColors } from './colors.js';
 import { spacing } from './spacing.js';
 import { typography } from './typography.js';
+import secureStorage from '../services/secureStorage.js';
+import { STORAGE_KEYS } from '../constants';
 
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
-  const systemScheme = useColorScheme();
   const [isDark, setIsDark] = useState(true);
 
   useEffect(() => {
-    if (systemScheme === 'dark') {
-      setIsDark(true);
-    }
-  }, [systemScheme]);
+    secureStorage
+      .getItem(STORAGE_KEYS.THEME_PREFERENCE)
+      .then((saved) => {
+        if (saved === 'light') {
+          setIsDark(false);
+        } else if (saved === 'dark') {
+          setIsDark(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const toggleTheme = () => {
-    setIsDark((prev) => !prev);
+    setIsDark((prev) => {
+      const next = !prev;
+      secureStorage.setItem(STORAGE_KEYS.THEME_PREFERENCE, next ? 'dark' : 'light').catch(() => {});
+      return next;
+    });
   };
 
   const colors = isDark ? darkColors : lightColors;

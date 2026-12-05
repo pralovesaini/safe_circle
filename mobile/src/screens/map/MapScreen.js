@@ -36,10 +36,9 @@ export const MapScreen = ({ navigation }) => {
   const dispatch = useDispatch();
 
   const user = useSelector((state) => state.auth.user);
-  const selectedLocality =
-    useSelector((state) => state.locality.selectedLocality) ||
-    useSelector((state) => state.locality.currentLocality) ||
-    user?.locality;
+  const selectedLocality = useSelector(
+    (state) => state.locality.selectedLocality || state.locality.currentLocality || state.auth.user?.locality
+  );
   const reduxGps = useSelector((state) => state.locality.liveGpsLocation);
 
   const policeStations = useSelector((state) => state.sos.policeStations) || [];
@@ -701,12 +700,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 14,
-    backgroundColor: 'rgba(139, 92, 246, 0.16)'
+    backgroundColor: 'rgba(244, 100, 132, 0.14)'
   },
   dirPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#C8BFE6'
+    color: '#D8BFC7'
   },
   sectionTitleRow: {
     flexDirection: 'row',

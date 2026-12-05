@@ -9,6 +9,8 @@ import {
   RefreshControl,
   TextInput
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { useSelector } from 'react-redux';
 import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
@@ -18,7 +20,7 @@ import { EmptyState } from '../../components/EmptyState.js';
 import chatApi from '../../services/chatApi.js';
 
 export const GroupMembersScreen = ({ navigation, route }) => {
-  const { colors, typography, spacing } = useTheme();
+  const { colors, typography } = useTheme();
   const currentUser = useSelector((state) => state.auth.user);
   const locality = route?.params?.locality || currentUser?.locality;
   const localityId = locality?._id || locality;
@@ -55,11 +57,11 @@ export const GroupMembersScreen = ({ navigation, route }) => {
   const getRoleBadge = (role) => {
     switch (role) {
       case 'POLICE_ADMIN':
-        return { label: '👮 Police Admin', bg: '#DBEAFE', text: '#1E40AF' };
+        return { label: 'Police Admin', bg: colors.infoBg, text: colors.info };
       case 'MODERATOR':
-        return { label: '🛡️ Moderator', bg: '#FEF3C7', text: '#92400E' };
+        return { label: 'Moderator', bg: colors.warningBg, text: colors.warning };
       default:
-        return { label: 'Citizen', bg: '#F1F5F9', text: '#475569' };
+        return { label: 'Citizen', bg: colors.surfaceSecondary, text: colors.textSecondary };
     }
   };
 
@@ -67,7 +69,6 @@ export const GroupMembersScreen = ({ navigation, route }) => {
     const matchesSearch =
       m.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       m.role?.toLowerCase().includes(searchQuery.toLowerCase());
-
     if (!matchesSearch) return false;
 
     if (selectedRoleFilter === 'ALL') return true;
@@ -95,21 +96,17 @@ export const GroupMembersScreen = ({ navigation, route }) => {
     return (
       <AppCard style={[styles.memberCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.memberRow}>
-          {/* Avatar */}
-          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+          <LinearGradient colors={colors.gradientPrimary || ['#F46484', '#C81938']} style={styles.avatar}>
             <Text style={styles.avatarText}>{item.fullName ? item.fullName[0].toUpperCase() : '?'}</Text>
-          </View>
+          </LinearGradient>
 
-          {/* Details */}
           <View style={{ flex: 1, marginLeft: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '700' }]}>
+              <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '700' }]} numberOfLines={1}>
                 {item.fullName} {isMe ? '(You)' : ''}
               </Text>
               {isVerified && (
-                <View style={styles.verifiedTag}>
-                  <Text style={styles.verifiedTagText}>✓ VERIFIED</Text>
-                </View>
+                <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
               )}
             </View>
 
@@ -118,20 +115,20 @@ export const GroupMembersScreen = ({ navigation, route }) => {
                 <Text style={[styles.rolePillText, { color: roleBadge.text }]}>{roleBadge.label}</Text>
               </View>
               {item.locationSharing?.isEnabled && (
-                <Text style={{ fontSize: 11, color: '#059669', marginLeft: 8, fontWeight: '600' }}>
-                  🟢 Live Nearby
+                <Text style={{ fontSize: 11, color: colors.success, marginLeft: 8, fontWeight: '700' }}>
+                  • Live Nearby
                 </Text>
               )}
             </View>
           </View>
 
-          {/* Direct Chat Action */}
           {!isMe && (
             <TouchableOpacity
               style={[styles.chatBtn, { backgroundColor: colors.primary }]}
               onPress={() => handleStartDirectChat(item)}
             >
-              <Text style={styles.chatBtnText}>💬 Message</Text>
+              <Ionicons name="chatbubble-outline" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
+              <Text style={styles.chatBtnText}>Message</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -142,52 +139,66 @@ export const GroupMembersScreen = ({ navigation, route }) => {
   return (
     <AppBackground>
       <SafeAreaView style={styles.container} edges={['bottom']}>
-      {/* Search and Filters Header */}
-      <View style={[styles.headerBox, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <TextInput
-          style={[styles.searchInput, { backgroundColor: colors.card, color: colors.textPrimary, borderColor: colors.border }]}
-          placeholder="🔍 Search verified members by name..."
-          placeholderTextColor={colors.textMuted}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-
-        <View style={styles.filterRow}>
-          {['ALL', 'POLICE', 'MODERATORS', 'VERIFIED'].map((f) => (
-            <TouchableOpacity
-              key={f}
-              style={[
-                styles.filterPill,
-                selectedRoleFilter === f && { backgroundColor: colors.primary }
-              ]}
-              onPress={() => setSelectedRoleFilter(f)}
-            >
-              <Text style={[styles.filterText, selectedRoleFilter === f && { color: '#FFFFFF' }]}>
-                {f === 'ALL' ? `All (${members.length})` : f}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      {loading ? (
-        <LoadingIndicator message="Loading verified group members..." />
-      ) : (
-        <FlatList
-          data={filteredMembers}
-          keyExtractor={(item) => item._id}
-          renderItem={renderMember}
-          contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={
-            <EmptyState
-              title="No Members Found"
-              description="No community members match your search criteria."
+        <View style={[styles.headerBox, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <View
+            style={[
+              styles.searchWrap,
+              { backgroundColor: colors.inputBg || colors.surfaceSecondary, borderColor: colors.border }
+            ]}
+          >
+            <Ionicons name="search-outline" size={17} color={colors.textMuted} style={{ marginRight: 8 }} />
+            <TextInput
+              style={[styles.searchInput, { color: colors.textPrimary }]}
+              placeholder="Search members by name..."
+              placeholderTextColor={colors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
             />
-          }
-        />
-      )}
-    </SafeAreaView>
+          </View>
+
+          <View style={styles.filterRow}>
+            {['ALL', 'POLICE', 'MODERATORS', 'VERIFIED'].map((f) => {
+              const active = selectedRoleFilter === f;
+              return (
+                <TouchableOpacity
+                  key={f}
+                  style={[
+                    styles.filterPill,
+                    {
+                      backgroundColor: active ? colors.primary : colors.surfaceSecondary,
+                      borderColor: active ? colors.primary : colors.border
+                    }
+                  ]}
+                  onPress={() => setSelectedRoleFilter(f)}
+                >
+                  <Text style={[styles.filterText, { color: active ? '#FFFFFF' : colors.textSecondary }]}>
+                    {f === 'ALL' ? `All (${members.length})` : f}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {loading ? (
+          <LoadingIndicator message="Loading verified group members..." />
+        ) : (
+          <FlatList
+            data={filteredMembers}
+            keyExtractor={(item) => item._id}
+            renderItem={renderMember}
+            contentContainerStyle={styles.listContent}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            ListEmptyComponent={
+              <EmptyState
+                icon="👥"
+                title="No Members Found"
+                description="No community members match your search criteria."
+              />
+            }
+          />
+        )}
+      </SafeAreaView>
     </AppBackground>
   );
 };
@@ -195,24 +206,29 @@ export const GroupMembersScreen = ({ navigation, route }) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerBox: { padding: 12, borderBottomWidth: 1 },
-  searchInput: {
-    height: 40,
+  searchWrap: {
+    height: 42,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    fontSize: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 10
   },
-  filterRow: { flexDirection: 'row', gap: 6 },
-  filterPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    backgroundColor: '#E2E8F0'
+  searchInput: {
+    flex: 1,
+    fontSize: 14
   },
-  filterText: { fontSize: 11, fontWeight: '700', color: '#475569' },
-  listContent: { padding: 12 },
-  memberCard: { padding: 12, marginBottom: 8, borderWidth: 1, borderRadius: 10 },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  filterPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1
+  },
+  filterText: { fontSize: 11, fontWeight: '700' },
+  listContent: { padding: 12, flexGrow: 1 },
+  memberCard: { padding: 12, marginBottom: 10, borderWidth: 1, borderRadius: 16 },
   memberRow: { flexDirection: 'row', alignItems: 'center' },
   avatar: {
     width: 44,
@@ -222,22 +238,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   avatarText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  verifiedTag: {
-    marginLeft: 6,
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#10B981'
-  },
-  verifiedTagText: { fontSize: 9, fontWeight: '800', color: '#047857' },
-  rolePill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  rolePill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   rolePillText: { fontSize: 10, fontWeight: '700' },
   chatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 6
+    borderRadius: 10
   },
   chatBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' }
 });

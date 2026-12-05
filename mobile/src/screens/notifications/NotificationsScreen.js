@@ -14,6 +14,8 @@ import { AppBackground } from '../../components/AppBackground.js';
 import { AppCard } from '../../components/AppCard.js';
 import { LoadingIndicator } from '../../components/LoadingIndicator.js';
 import { EmptyState } from '../../components/EmptyState.js';
+import { noticeApi } from '../../services/noticeApi.js';
+import { sosApi } from '../../services/sosApi.js';
 import chatSocket from '../../services/chatSocket.js';
 import { formatDate } from '../../utils/formatters.js';
 
@@ -21,21 +23,63 @@ export const NotificationsScreen = ({ navigation }) => {
   const { colors, typography, spacing } = useTheme();
   const currentUser = useSelector((state) => state.auth.user);
 
-  const [notifications, setNotifications] = useState([
-    {
-      id: 'notif_welcome',
-      type: 'VERIFICATION',
-      title: 'Welcome to SafeCircle Community',
-      body: 'Your account is connected to your neighborhood ward with full end-to-end safety encryption.',
-      createdAt: new Date(),
-      isRead: false
-    }
-  ]);
+  const [notifications, setNotifications] = useState([]);
   const [filter, setFilter] = useState('ALL'); // ALL, SOS, MESSAGES, BULLETINS
   const [refreshing, setRefreshing] = useState(false);
 
-  // Real-time socket listeners for live alerts
+  const loadLiveNotifications = useCallback(async () => {
+    try {
+      const items = [];
+      const localityId = currentUser?.locality?._id || currentUser?.locality;
+
+      const [activeSos, noticesRes] = await Promise.all([
+        sosApi.getActiveSosAlerts().catch(() => []),
+        localityId ? noticeApi.getNotices(localityId).catch(() => null) : Promise.resolve(null)
+      ]);
+
+      if (Array.isArray(activeSos)) {
+        activeSos.forEach((alert) => {
+          items.push({
+            id: `sos_${alert._id || alert.id}`,
+            type: 'SOS',
+            title: `🚨 EMERGENCY SOS: ${alert.emergencyType || 'Assistance Needed'}`,
+            body:
+              alert.defaultMessage ||
+              `Emergency reported near ${alert.approximateLocation?.address || 'your locality'}.`,
+            createdAt: alert.createdAt || new Date(),
+            data: alert,
+            isRead: false
+          });
+        });
+      }
+
+      const notices = noticesRes?.data?.notices || noticesRes?.notices || [];
+      if (Array.isArray(notices)) {
+        notices.forEach((n) => {
+          items.push({
+            id: `notice_${n._id}`,
+            type: 'BULLETIN',
+            title: `📢 ${n.title || 'Safety Bulletin'}`,
+            body: n.content || '',
+            createdAt: n.createdAt || new Date(),
+            data: n,
+            isRead: true
+          });
+        });
+      }
+
+      items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      setNotifications(items);
+    } catch (e) {
+      // Non-blocking
+    } finally {
+      setRefreshing(false);
+    }
+  }, [currentUser]);
+
+  // Load real backend notices/SOS alerts + attach socket listeners
   useEffect(() => {
+    loadLiveNotifications();
     const unsubSos = chatSocket.on('sos_emergency_broadcast', (alert) => {
       const newNotif = {
         id: `sos_${alert._id || Date.now()}`,
@@ -80,11 +124,11 @@ export const NotificationsScreen = ({ navigation }) => {
       unsubDirectMsg();
       unsubAnnouncement();
     };
-  }, []);
+  }, [loadLiveNotifications]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
+    loadLiveNotifications();
   };
 
   const markAllAsRead = () => {

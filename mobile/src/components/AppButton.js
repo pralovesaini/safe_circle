@@ -60,7 +60,7 @@ export const AppButton = ({
     }
   };
 
-  const borderRadius = 14;
+  const borderRadius = 16;
   const content = loading ? (
     <ActivityIndicator color={getTextColor()} size="small" />
   ) : (
@@ -127,9 +127,9 @@ export const AppButton = ({
 
 const styles = StyleSheet.create({
   outerShadow: {
-    shadowColor: '#8B5CF6',
+    shadowColor: '#C81938',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.28,
     shadowRadius: 10,
     elevation: 5
   },

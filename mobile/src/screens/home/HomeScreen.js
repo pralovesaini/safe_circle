@@ -5,7 +5,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Image,
   Linking,
   Alert
 } from 'react-native';
@@ -22,17 +21,14 @@ import { setLocationSharing } from '../../redux/slices/sosSlice.js';
 import { fetchNotices } from '../../redux/slices/notificationsSlice.js';
 import { fetchReports } from '../../redux/slices/reportsSlice.js';
 
-const HERO_ILLUSTRATION = require('../../../assets/images/hero-safety.jpg');
-
 export const HomeScreen = ({ navigation }) => {
   const { colors, typography } = useTheme();
   const dispatch = useDispatch();
 
   const user = useSelector((state) => state.auth.user);
-  const selectedLocality =
-    useSelector((state) => state.locality.selectedLocality) ||
-    useSelector((state) => state.locality.currentLocality) ||
-    user?.locality;
+  const selectedLocality = useSelector(
+    (state) => state.locality.selectedLocality || state.locality.currentLocality || state.auth.user?.locality
+  );
   const liveGpsLocation = useSelector((state) => state.locality.liveGpsLocation);
   const isSharingLocation = useSelector((state) => state.sos.isSharingLocation) || false;
   const { notices } = useSelector((state) => state.notifications);
@@ -59,13 +55,15 @@ export const HomeScreen = ({ navigation }) => {
       .getSharingStatus()
       .then((res) => dispatch(setLocationSharing(!!res?.isEnabled)))
       .catch(() => {});
+  }, [dispatch, handleDetectGps]);
 
-    const locId = user?.locality?._id || user?.locality || selectedLocality?._id;
+  useEffect(() => {
+    const locId = selectedLocality?._id || user?.locality?._id || user?.locality;
     if (locId && locId !== 'real_gps_loc') {
       dispatch(fetchNotices({ locality: locId }));
       dispatch(fetchReports({ locality: locId }));
     }
-  }, [user, selectedLocality?._id, dispatch, handleDetectGps]);
+  }, [user, selectedLocality?._id, dispatch]);
 
   const handleToggleLocationShare = async () => {
     if (togglingShare) return;
@@ -103,7 +101,7 @@ export const HomeScreen = ({ navigation }) => {
   };
 
   const localityLabel =
-    liveGpsLocation?.localityName || selectedLocality?.name || 'Detect or Select Locality';
+    selectedLocality?.name || liveGpsLocation?.localityName || 'Detect or Select Locality';
 
   const featureRows = [
     {
@@ -153,7 +151,7 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.brandHeader}>
             <View style={styles.brandLeft}>
               <LinearGradient
-                colors={colors.gradientPrimary || ['#7C3AED', '#DB2777']}
+                colors={colors.gradientPrimary || ['#F46484', '#C81938']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.shieldBadge}
@@ -163,7 +161,7 @@ export const HomeScreen = ({ navigation }) => {
               <View style={{ marginLeft: 10, flex: 1 }}>
                 <View style={styles.wordmarkRow}>
                   <Text style={[styles.wordmarkDark, { color: colors.textPrimary }]}>Safe</Text>
-                  <Text style={[styles.wordmarkAccent, { color: colors.secondary }]}>Circle</Text>
+                  <Text style={[styles.wordmarkAccent, { color: colors.primary }]}>Circle</Text>
                 </View>
                 <Text style={[styles.tagline, { color: colors.textSecondary }]}>
                   Safe Today, Strong Tomorrow
@@ -172,11 +170,11 @@ export const HomeScreen = ({ navigation }) => {
             </View>
 
             <TouchableOpacity
-              onPress={() => navigation.navigate('CommunityTab', { screen: 'NoticeBoard' })}
-              style={[styles.bellBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => navigation.navigate('CommunityTab', { screen: 'NoticeBoard', initial: false })}
+              style={[styles.bellBtn, { backgroundColor: colors.primaryLight, borderColor: colors.border }]}
               accessibilityLabel="Safety notices and alerts"
             >
-              <Ionicons name="notifications" size={20} color={colors.secondary} />
+              <Ionicons name="notifications" size={20} color={colors.primary} />
               {notices?.length > 0 && (
                 <View style={[styles.bellDot, { backgroundColor: colors.emergency }]} />
               )}
@@ -201,12 +199,12 @@ export const HomeScreen = ({ navigation }) => {
           </Text>
         </TouchableOpacity>
 
-        {/* Hero Priority Card (SafeHer Inspired) */}
-        <View
-          style={[
-            styles.heroCard,
-            { backgroundColor: colors.primaryLight, borderColor: colors.border }
-          ]}
+        {/* Hero Priority Card (Smooth Edge-to-Edge Wine Gradient + Layered Vector Emblem) */}
+        <LinearGradient
+          colors={colors.gradientCard || ['#2D151E', '#1F1117']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.heroCard, { borderColor: colors.border }]}
         >
           <View style={styles.heroLeft}>
             <Text style={[styles.heroTitle, { color: colors.textPrimary }]}>
@@ -217,53 +215,35 @@ export const HomeScreen = ({ navigation }) => {
               <Text style={[styles.heroSub, { color: colors.textSecondary }]}>
                 You are never alone.
               </Text>
-              <Ionicons name="heart-outline" size={16} color={colors.primary} style={{ marginLeft: 6 }} />
+              <Ionicons name="heart" size={15} color={colors.primary} style={{ marginLeft: 6 }} />
             </View>
           </View>
 
-          <Image source={HERO_ILLUSTRATION} style={styles.heroImage} resizeMode="cover" />
-        </View>
-
-        {/* Centerpiece Circular SOS Trigger + Signal Arcs */}
-        <View style={styles.sosCenterSection}>
-          <View style={styles.sosStageRow}>
-            {/* Left Signal Waves */}
-            <View style={styles.waveGroupLeft}>
-              <View
-                style={[
-                  styles.waveArc,
-                  styles.waveSmall,
-                  {
-                    borderColor: colors.primary + '55',
-                    borderRightColor: 'transparent',
-                    borderTopColor: 'transparent',
-                    borderBottomColor: 'transparent'
-                  }
-                ]}
-              />
-              <View
-                style={[
-                  styles.waveArc,
-                  styles.waveMed,
-                  {
-                    borderColor: colors.primary + '38',
-                    borderRightColor: 'transparent',
-                    borderTopColor: 'transparent',
-                    borderBottomColor: 'transparent'
-                  }
-                ]}
-              />
+          <View style={styles.heroEmblemOuter}>
+            <View style={styles.heroEmblemMid}>
+              <LinearGradient
+                colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroEmblemCore}
+              >
+                <Ionicons name="shield-checkmark" size={34} color="#FFFFFF" />
+              </LinearGradient>
             </View>
+          </View>
+        </LinearGradient>
 
-            {/* Glowing Ring + Crimson Gradient SOS Button */}
-            <View style={[styles.sosOuterHalo, { backgroundColor: colors.emergency + '22' }]}>
+        {/* Centerpiece Circular SOS Trigger + Smooth Concentric Halos */}
+        <View style={styles.sosCenterSection}>
+          <View style={styles.sosHaloRingOuter}>
+            <View style={[styles.sosOuterHalo, { backgroundColor: 'rgba(255, 77, 109, 0.16)' }]}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => navigation.navigate('SOSTab')}
+                onPress={() => navigation.navigate('SOSTab', { openConfirm: true })}
                 accessibilityLabel="Activate Emergency SOS"
               >
                 <LinearGradient
-                  colors={colors.gradientDanger || ['#F43F5E', '#BE123C']}
+                  colors={colors.gradientDanger || ['#FF5C77', '#C81938']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.sosMainCircle}
@@ -273,34 +253,6 @@ export const HomeScreen = ({ navigation }) => {
                   <Text style={styles.sosCircleSub}>Tap for Emergency</Text>
                 </LinearGradient>
               </TouchableOpacity>
-            </View>
-
-            {/* Right Signal Waves */}
-            <View style={styles.waveGroupRight}>
-              <View
-                style={[
-                  styles.waveArc,
-                  styles.waveSmall,
-                  {
-                    borderColor: colors.primary + '55',
-                    borderLeftColor: 'transparent',
-                    borderTopColor: 'transparent',
-                    borderBottomColor: 'transparent'
-                  }
-                ]}
-              />
-              <View
-                style={[
-                  styles.waveArc,
-                  styles.waveMed,
-                  {
-                    borderColor: colors.primary + '38',
-                    borderLeftColor: 'transparent',
-                    borderTopColor: 'transparent',
-                    borderBottomColor: 'transparent'
-                  }
-                ]}
-              />
             </View>
           </View>
 
@@ -354,7 +306,7 @@ export const HomeScreen = ({ navigation }) => {
 
           <TouchableOpacity
             style={[styles.quickTile, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}
-            onPress={() => navigation.navigate('ProfileTab', { screen: 'TrustedContacts' })}
+            onPress={() => navigation.navigate('ProfileTab', { screen: 'TrustedContacts', initial: false })}
             activeOpacity={0.8}
           >
             <Ionicons name="people" size={24} color={colors.primary} />
@@ -458,7 +410,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: 28
+    paddingBottom: 38
   },
   brandHeader: {
     flexDirection: 'row',
@@ -531,22 +483,21 @@ const styles = StyleSheet.create({
   heroCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingLeft: 18,
-    paddingVertical: 14,
-    paddingRight: 10,
-    marginBottom: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    marginBottom: 18,
     overflow: 'hidden'
   },
   heroLeft: {
     flex: 1,
-    paddingRight: 8
+    paddingRight: 10
   },
   heroTitle: {
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: '800',
-    lineHeight: 29
+    lineHeight: 28
   },
   heroSubRow: {
     flexDirection: 'row',
@@ -557,42 +508,49 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500'
   },
-  heroImage: {
-    width: 112,
-    height: 112,
-    borderRadius: 14
+  heroEmblemOuter: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: 'rgba(244, 100, 132, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 100, 132, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  heroEmblemMid: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(244, 100, 132, 0.20)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  heroEmblemCore: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#C81938',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 6
   },
   sosCenterSection: {
     alignItems: 'center',
     marginBottom: 18
   },
-  sosStageRow: {
-    flexDirection: 'row',
+  sosHaloRingOuter: {
+    width: 194,
+    height: 194,
+    borderRadius: 97,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 77, 109, 0.22)',
+    backgroundColor: 'rgba(255, 77, 109, 0.06)',
     alignItems: 'center',
     justifyContent: 'center'
-  },
-  waveGroupLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 8
-  },
-  waveGroupRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 8
-  },
-  waveArc: {
-    borderWidth: 3,
-    borderRadius: 40
-  },
-  waveSmall: {
-    width: 18,
-    height: 46
-  },
-  waveMed: {
-    width: 24,
-    height: 68,
-    marginLeft: -8
   },
   sosOuterHalo: {
     width: 168,

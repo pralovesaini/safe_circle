@@ -20,10 +20,9 @@ export const ProfileScreen = ({ navigation }) => {
   const { colors, typography, spacing } = useTheme();
   const dispatch = useDispatch();
   const user = useSelector((state) => state.auth.user);
-  const selectedLocality =
-    useSelector((state) => state.locality.selectedLocality) ||
-    useSelector((state) => state.locality.currentLocality) ||
-    user?.locality;
+  const selectedLocality = useSelector(
+    (state) => state.locality.selectedLocality || state.locality.currentLocality || state.auth.user?.locality
+  );
 
   const handleLogout = () => {
     dispatch(logoutUser());
@@ -81,11 +80,30 @@ export const ProfileScreen = ({ navigation }) => {
             <AppCard style={styles.splitCard}>
               <View style={styles.splitHeader}>
                 <Ionicons name="shield-checkmark" size={16} color={colors.success} />
-                <Text style={[styles.splitLabel, { color: colors.textMuted }]}>Trust Score</Text>
+                <Text style={[styles.splitLabel, { color: colors.textMuted }]}>Status</Text>
               </View>
-              <Text style={[styles.trustValue, { color: colors.success }]}>98%</Text>
+              <Text
+                style={[
+                  styles.trustValue,
+                  {
+                    color:
+                      user?.verificationStatus === 'VERIFIED'
+                        ? colors.success
+                        : colors.primary,
+                    fontSize: 17
+                  }
+                ]}
+              >
+                {user?.verificationStatus === 'VERIFIED'
+                  ? 'Verified'
+                  : user?.verificationStatus === 'PENDING'
+                  ? 'Pending'
+                  : 'Citizen'}
+              </Text>
               <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-                Reliable Citizen
+                {user?.verificationStatus === 'VERIFIED'
+                  ? 'Verified Neighbor'
+                  : 'Standard Account'}
               </Text>
             </AppCard>
           </View>

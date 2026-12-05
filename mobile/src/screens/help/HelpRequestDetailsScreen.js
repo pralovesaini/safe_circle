@@ -195,10 +195,30 @@ export const HelpRequestDetailsScreen = ({ route, navigation }) => {
         </View>
 
         <AppButton
-          title={offered ? '✓ Assistance Offered' : 'Offer Assistance'}
-          onPress={() => setConfirmModalVisible(true)}
-          disabled={offered}
-          variant="secondary"
+          title={
+            request?.requester?._id
+              ? 'Message Neighbor in SafeChat'
+              : offered
+              ? '✓ Assistance Offered'
+              : 'Offer Assistance'
+          }
+          onPress={() => {
+            if (request?.requester?._id) {
+              navigation.navigate('CommunityTab', {
+                screen: 'DirectChat',
+                params: {
+                  recipientId: request.requester._id,
+                  recipientName: request.requester.fullName || 'Neighbor',
+                  recipientRole: request.requester.role || 'CITIZEN',
+                  recipientVerification: request.requester.verificationStatus || 'UNVERIFIED'
+                }
+              });
+              return;
+            }
+            setConfirmModalVisible(true);
+          }}
+          disabled={!request?.requester?._id && offered}
+          variant="primary"
           size="lg"
           style={{ marginTop: 12 }}
         />
