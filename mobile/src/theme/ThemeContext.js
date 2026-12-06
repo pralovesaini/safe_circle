@@ -8,7 +8,7 @@ import { STORAGE_KEYS } from '../constants';
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     secureStorage

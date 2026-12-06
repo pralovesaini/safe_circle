@@ -97,7 +97,7 @@ export const GroupMembersScreen = ({ navigation, route }) => {
     return (
       <AppCard style={[styles.memberCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.memberRow}>
-          <LinearGradient colors={colors.gradientPrimary || ['#F46484', '#C81938']} style={styles.avatar}>
+          <LinearGradient colors={colors.gradientPrimary || ['#CA2851', '#FF6766']} style={styles.avatar}>
             <Text style={styles.avatarText}>{item.fullName ? item.fullName[0].toUpperCase() : '?'}</Text>
           </LinearGradient>
 

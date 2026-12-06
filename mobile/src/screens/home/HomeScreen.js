@@ -155,7 +155,7 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.brandHeader}>
             <View style={styles.brandLeft}>
               <LinearGradient
-                colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.shieldBadge}
@@ -207,9 +207,9 @@ export const HomeScreen = ({ navigation }) => {
           </Text>
         </TouchableOpacity>
 
-        {/* Hero Priority Card (Smooth Edge-to-Edge Wine Gradient + Layered Vector Emblem) */}
+        {/* Hero Priority Card (Clean Marple Card Gradient + Layered Vector Emblem) */}
         <LinearGradient
-          colors={colors.gradientCard || ['#2D151E', '#1F1117']}
+          colors={colors.gradientCard || ['#FFFFFF', '#FFF8F2']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.heroCard, { borderColor: colors.border }]}
@@ -230,7 +230,7 @@ export const HomeScreen = ({ navigation }) => {
           <View style={styles.heroEmblemOuter}>
             <View style={styles.heroEmblemMid}>
               <LinearGradient
-                colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.heroEmblemCore}
@@ -244,14 +244,14 @@ export const HomeScreen = ({ navigation }) => {
         {/* Centerpiece Circular SOS Trigger + Smooth Concentric Halos */}
         <View style={styles.sosCenterSection}>
           <View style={styles.sosHaloRingOuter}>
-            <View style={[styles.sosOuterHalo, { backgroundColor: 'rgba(255, 77, 109, 0.16)' }]}>
+            <View style={[styles.sosOuterHalo, { backgroundColor: 'rgba(202, 40, 81, 0.14)' }]}>
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('SOSTab', { openConfirm: true })}
                 accessibilityLabel="Activate Emergency SOS"
               >
                 <LinearGradient
-                  colors={colors.gradientDanger || ['#FF5C77', '#C81938']}
+                  colors={colors.gradientDanger || ['#CA2851', '#FF6766']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.sosMainCircle}
@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
     borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#C81938',
+    shadowColor: '#CA2851',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,

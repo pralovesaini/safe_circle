@@ -288,7 +288,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
       >
         {isMe ? (
           <LinearGradient
-            colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+            colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.bubble, bubbleRadiusStyle]}
@@ -327,7 +327,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
             <Ionicons name="arrow-back" size={19} color={colors.textPrimary} />
           </TouchableOpacity>
 
-          <LinearGradient colors={colors.gradientPrimary || ['#F46484', '#C81938']} style={styles.headerAvatar}>
+          <LinearGradient colors={colors.gradientPrimary || ['#CA2851', '#FF6766']} style={styles.headerAvatar}>
             <Text style={styles.headerAvatarText}>
               {recipientName ? recipientName[0].toUpperCase() : '?'}
             </Text>
@@ -446,7 +446,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
             >
               {inputText.trim() ? (
                 <LinearGradient
-                  colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                  colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.sendBtn}

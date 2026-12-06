@@ -11,7 +11,7 @@ export const AppBackground = ({ children, style }) => {
 
   return (
     <LinearGradient
-      colors={colors.gradientBg || ['#1C0E14', '#130B0E', '#0E070A']}
+      colors={colors.gradientBg || ['#FFFFFF', '#FFF9F6', '#FDF6F7']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[styles.container, style]}

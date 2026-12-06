@@ -1,105 +1,110 @@
 /**
- * Warm Crimson-Rose Material Color System for SafeCircle
- * Inspired by clean women's safety UI with high-contrast legibility.
+ * Marple Sunset Crimson-Coral-Apricot & Crisp White Design System for SafeCircle
+ * Palette: #CA2851 (Berry Crimson) · #FF6766 (Coral) · #FFB173 (Apricot) · #FFE3B3 (Warm Cream) · #FFFFFF (White)
  */
 
 export const lightColors = {
-  // Brand Primary & Secondary
-  primary: '#A41D3D',        // Deep Crimson Rose
-  primaryLight: '#FBECEF',   // Soft Blush Tint
-  primaryDark: '#7C122B',    // Deep Burgundy
-  secondary: '#C23B5A',      // Warm Berry Rose
-  secondaryLight: '#FDF1F4', // Pale Rose Surface
-  secondaryDark: '#8E1733',
+  // Brand Primary & Secondary (Marple)
+  primary: '#CA2851',          // Rich Berry Crimson
+  primaryLight: '#FFF0F2',     // Soft Coral-Rose Wash
+  primaryDark: '#9E1B3D',      // Deep Berry
+  secondary: '#FF6766',        // Vibrant Coral Accent
+  secondaryLight: '#FFF4EF',   // Warm Peach Blush
+  secondaryDark: '#D94342',
+  accentWarm: '#FFB173',       // Marple Apricot Highlight
+  accentCream: '#FFE3B3',      // Marple Warm Cream
 
   // Status & Emergency
-  emergency: '#C81938',      // High-Contrast SOS Crimson
-  emergencyBg: '#FCE8EC',    // Blush Alert Surface
-  danger: '#C81938',
-  dangerBg: '#FCE8EC',
-  warning: '#C2590A',        // Warm Amber
-  warningBg: '#FFF4E5',
-  success: '#1E7A46',        // Deep Emerald
-  successBg: '#EAF7EF',
-  info: '#1565C0',           // Informational Blue (maps/notices)
-  infoBg: '#EAF2FC',
+  emergency: '#CA2851',        // High-Contrast Marple Crimson
+  emergencyBg: '#FFF1F2',
+  danger: '#D92D4A',
+  dangerBg: '#FFF1F2',
+  warning: '#C2590A',
+  warningBg: '#FFF4E0',        // Warm Cream Tint
+  success: '#15803D',
+  successBg: '#ECFDF5',
+  info: '#1D4ED8',
+  infoBg: '#EFF6FF',
 
-  // Neutrals / Surfaces
-  background: '#FCF5F6',     // Soft Warm Ivory Blush
-  surface: '#FFFFFF',        // Crisp White Card Surface
-  surfaceSecondary: '#F8EAEE', // Tinted Rose Tile Surface
+  // Neutrals / Crisp White & Pearl Surfaces
+  background: '#FAFAFB',       // Clean Modern Pearl White
+  surface: '#FFFFFF',          // Pure Crisp White Card Surface
+  surfaceSecondary: '#FFF7F3', // Warm Cream-Blush Secondary Surface
   surfaceElevated: '#FFFFFF',
-  inputBg: '#FAF0F3',
+  inputBg: '#F6F4F5',
   card: '#FFFFFF',
-  border: '#F0D7DE',         // Delicate Rose Border
-  divider: '#F3DFE5',
+  border: '#F0E1E4',           // Subtle Crisp Rose-Slate Border
+  divider: '#F3EAEB',
 
-  // Typography
-  textPrimary: '#1E1216',    // Deep Charcoal Espresso
-  textSecondary: '#5D444C',  // Warm Taupe Slate
-  textMuted: '#8D6F79',      // Soft Rose Taupe
+  // Typography (WCAG AA/AAA Contrast on #FFFFFF)
+  textPrimary: '#1A1115',      // Crisp Charcoal Espresso
+  textSecondary: '#543E46',    // Balanced Slate Plum
+  textMuted: '#866D75',        // Refined Muted Taupe
   textInverse: '#FFFFFF',
 
   // Navigation
   tabBarBg: '#FFFFFF',
-  tabBarBorder: '#F0D7DE',
-  tabBarActive: '#A41D3D',
-  tabBarInactive: '#7E656D',
+  tabBarBorder: '#EFE3E6',
+  tabBarActive: '#CA2851',
+  tabBarInactive: '#7E676E',
 
-  // Gradients
-  gradientBg: ['#FFF7F9', '#FCF5F6', '#F8EAEE'],
-  gradientPrimary: ['#A41D3D', '#C23B5A'],
-  gradientDanger: ['#C81938', '#991129'],
-  gradientCard: ['#FFFFFF', '#FDF1F4']
+  // Smooth Marple + Crisp White Gradients
+  gradientBg: ['#FFFFFF', '#FFF9F6', '#FDF6F7'],
+  gradientPrimary: ['#CA2851', '#FF6766'],
+  gradientSunset: ['#CA2851', '#FF6766', '#FFB173'],
+  gradientDanger: ['#CA2851', '#FF6766'],
+  gradientCard: ['#FFFFFF', '#FFF8F2']
 };
 
 export const darkColors = {
-  // Brand Primary & Secondary (Plum-Obsidian & Coral Crimson-Rose Safety System)
-  primary: '#F46484',        // Soft Luminous Coral Rose
-  primaryLight: '#381521',   // Deep Wine Tint
-  primaryDark: '#FB8FA8',
-  secondary: '#E13B62',      // Rich Berry Crimson
-  secondaryLight: '#2B131C',
-  secondaryDark: '#B91C47',
+  // Brand Primary & Secondary (Obsidian + Marple #CA2851 / #FF6766 / #FFB173 / #FFE3B3)
+  primary: '#FF6766',          // Luminous Marple Coral
+  primaryLight: 'rgba(202, 40, 81, 0.18)',
+  primaryDark: '#FFB173',      // Warm Apricot Glow
+  secondary: '#CA2851',        // Berry Crimson
+  secondaryLight: 'rgba(255, 177, 115, 0.14)',
+  secondaryDark: '#9E1B3D',
+  accentWarm: '#FFB173',
+  accentCream: '#FFE3B3',
 
   // Status & Emergency
-  emergency: '#FF4D6D',
-  emergencyBg: 'rgba(255, 77, 109, 0.16)',
-  danger: '#FF5C77',
-  dangerBg: 'rgba(255, 92, 119, 0.16)',
-  warning: '#FBBF24',
-  warningBg: 'rgba(245, 158, 11, 0.16)',
+  emergency: '#FF6766',
+  emergencyBg: 'rgba(202, 40, 81, 0.18)',
+  danger: '#FF6766',
+  dangerBg: 'rgba(202, 40, 81, 0.18)',
+  warning: '#FFB173',
+  warningBg: 'rgba(255, 177, 115, 0.16)',
   success: '#34D399',
   successBg: 'rgba(16, 185, 129, 0.16)',
   info: '#60A5FA',
   infoBg: 'rgba(59, 130, 246, 0.16)',
 
-  // Neutrals / Deep Plum Surfaces
-  background: '#130B0E',     // Deep Plum-Obsidian
-  surface: '#1E1217',        // Plum-Wine Card Surface
-  surfaceSecondary: '#29171E',
-  surfaceElevated: '#26151C',
-  inputBg: '#170E12',
-  card: '#1E1217',
-  border: 'rgba(244, 114, 144, 0.22)',
-  divider: 'rgba(244, 114, 144, 0.13)',
+  // Neutrals / Charcoal Obsidian Surfaces matching the Marple Swatch Canvas
+  background: '#161316',
+  surface: '#211C20',
+  surfaceSecondary: '#2A2328',
+  surfaceElevated: '#2F262C',
+  inputBg: '#1A1619',
+  card: '#211C20',
+  border: 'rgba(255, 103, 102, 0.20)',
+  divider: 'rgba(255, 177, 115, 0.12)',
 
   // Typography
-  textPrimary: '#FDF6F8',
-  textSecondary: '#D8BFC7',
-  textMuted: '#A1828D',
-  textInverse: '#1E1216',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#E3D3D8',
+  textMuted: '#A58E96',
+  textInverse: '#1A1115',
 
   // Navigation
-  tabBarBg: '#180E12',
-  tabBarBorder: 'rgba(244, 114, 144, 0.18)',
-  tabBarActive: '#F46484',
-  tabBarInactive: '#9E828C',
+  tabBarBg: '#1A1619',
+  tabBarBorder: 'rgba(255, 103, 102, 0.18)',
+  tabBarActive: '#FF6766',
+  tabBarInactive: '#9E8A91',
 
-  // Smooth Rose-Crimson Gradients
-  gradientBg: ['#1C0E14', '#130B0E', '#0E070A'],
-  gradientPrimary: ['#F46484', '#C81938'],
-  gradientDanger: ['#FF5C77', '#C81938'],
-  gradientCard: ['#2D151E', '#1F1117']
+  // Smooth Marple Gradients
+  gradientBg: ['#1C171B', '#161316', '#110E11'],
+  gradientPrimary: ['#CA2851', '#FF6766'],
+  gradientSunset: ['#CA2851', '#FF6766', '#FFB173'],
+  gradientDanger: ['#CA2851', '#FF6766'],
+  gradientCard: ['#282024', '#211C20']
 };
-

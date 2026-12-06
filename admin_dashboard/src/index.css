@@ -2,7 +2,189 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light dark;
+  --sc-primary: #CA2851;
+  --sc-coral: #FF6766;
+  --sc-apricot: #FFB173;
+  --sc-cream: #FFE3B3;
+
+  --sc-bg: #F9FAFB;
+  --sc-header: #FFFFFF;
+  --sc-sidebar: #FFFFFF;
+  --sc-surface: #FFFFFF;
+  --sc-surface-soft: #FFF8F5;
+  --sc-surface-hover: #FFF0F3;
+  --sc-chat-canvas: #F8F5F6;
+  --sc-bubble-peer: #FFFFFF;
+  --sc-input: #FFFFFF;
+  --sc-border: #ECE3E6;
+  --sc-border-strong: #E4CCD2;
+  --sc-text: #1A1115;
+  --sc-text-2: #4A373E;
+  --sc-muted: #7C656E;
+  --sc-shadow: 0 1px 2px rgba(26, 17, 21, 0.04), 0 8px 24px rgba(202, 40, 81, 0.05);
+  --sc-gradient: linear-gradient(135deg, #CA2851 0%, #FF6766 100%);
+  --sc-gradient-sunset: linear-gradient(135deg, #CA2851 0%, #FF6766 55%, #FFB173 100%);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --sc-bg: #151215;
+  --sc-header: #1C171B;
+  --sc-sidebar: #1A1519;
+  --sc-surface: #211C20;
+  --sc-surface-soft: #2A2227;
+  --sc-surface-hover: #32272E;
+  --sc-chat-canvas: #171316;
+  --sc-bubble-peer: #282126;
+  --sc-input: #1A1619;
+  --sc-border: rgba(255, 103, 102, 0.18);
+  --sc-border-strong: rgba(255, 177, 115, 0.28);
+  --sc-text: #FFFFFF;
+  --sc-text-2: #E6D6DC;
+  --sc-muted: #A68F97;
+  --sc-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #F9FAFB;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--sc-bg);
+  color: var(--sc-text);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sc-shell {
+  background-color: var(--sc-bg);
+  color: var(--sc-text);
+}
+
+.sc-header {
+  background-color: var(--sc-header);
+  border-bottom: 1px solid var(--sc-border);
+  box-shadow: 0 1px 8px rgba(26, 17, 21, 0.04);
+}
+
+.sc-sidebar {
+  background-color: var(--sc-sidebar);
+  border-right: 1px solid var(--sc-border);
+}
+
+.sc-card {
+  background-color: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  box-shadow: var(--sc-shadow);
+}
+
+.sc-card-soft {
+  background-color: var(--sc-surface-soft);
+  border: 1px solid var(--sc-border);
+}
+
+.sc-input {
+  background-color: var(--sc-input);
+  border: 1px solid var(--sc-border-strong);
+  color: var(--sc-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sc-input:focus {
+  outline: none;
+  border-color: var(--sc-primary);
+  box-shadow: 0 0 0 3px rgba(202, 40, 81, 0.14);
+}
+
+.sc-text {
+  color: var(--sc-text);
+}
+
+.sc-text-2 {
+  color: var(--sc-text-2);
+}
+
+.sc-muted {
+  color: var(--sc-muted);
+}
+
+.sc-marple-btn {
+  background: var(--sc-gradient);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(202, 40, 81, 0.24);
+  transition: transform 120ms ease, opacity 150ms ease;
+}
+
+.sc-marple-btn:hover:not(:disabled) {
+  opacity: 0.94;
+}
+
+.sc-marple-btn:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.sc-chat-canvas {
+  background-color: var(--sc-chat-canvas);
+}
+
+.sc-bubble-peer {
+  background-color: var(--sc-bubble-peer);
+  border: 1px solid var(--sc-border);
+  color: var(--sc-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.sc-bubble-staff {
+  background: var(--sc-gradient);
+  color: #FFFFFF;
+  box-shadow: 0 3px 12px rgba(202, 40, 81, 0.22);
+}
+
+.sc-row-hover {
+  transition: background-color 140ms ease;
+}
+
+.sc-row-hover:hover {
+  background-color: var(--sc-surface-hover);
+}
+
+.sc-nav-idle {
+  color: var(--sc-text-2);
+}
+
+.sc-nav-idle:hover {
+  background-color: var(--sc-surface-hover);
+  color: var(--sc-primary);
+}
+
+.sc-btn-soft {
+  background-color: var(--sc-surface-soft);
+  border: 1px solid var(--sc-border-strong);
+  color: var(--sc-text);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.sc-btn-soft:hover {
+  background-color: var(--sc-surface-hover);
+  border-color: var(--sc-primary);
+}
+
+.sc-thead {
+  background-color: var(--sc-surface-soft);
+  color: var(--sc-muted);
+  border-bottom: 1px solid var(--sc-border);
+}
+
+/* Smooth slim scrollbars respecting user contrast */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(202, 40, 81, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(202, 40, 81, 0.5);
 }

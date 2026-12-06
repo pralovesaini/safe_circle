@@ -3,7 +3,7 @@ import { StyleSheet, View, TouchableOpacity } from 'react-native';
 import { useTheme } from '../theme/ThemeContext.js';
 
 export const AppCard = ({ children, onPress, style, variant = 'elevated' }) => {
-  const { colors, spacing } = useTheme();
+  const { isDark, colors, spacing } = useTheme();
 
   const cardStyle = [
     styles.base,
@@ -14,7 +14,13 @@ export const AppCard = ({ children, onPress, style, variant = 'elevated' }) => {
       borderRadius: 18,
       padding: spacing.base
     },
-    variant === 'elevated' && styles.shadow,
+    variant === 'elevated' && [
+      styles.shadow,
+      {
+        shadowColor: isDark ? '#000000' : '#CA2851',
+        shadowOpacity: isDark ? 0.28 : 0.08
+      }
+    ],
     style
   ];
 
@@ -34,11 +40,9 @@ const styles = StyleSheet.create({
     marginVertical: 6
   },
   shadow: {
-    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 3
+    shadowRadius: 12,
+    elevation: 2
   }
 });
 

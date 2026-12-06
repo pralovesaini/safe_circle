@@ -130,7 +130,7 @@ export const ConversationsListScreen = ({ navigation }) => {
         >
           <View style={styles.convRow}>
             <LinearGradient
-              colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+              colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
               style={styles.avatar}
             >
               <Text style={styles.avatarText}>
@@ -223,7 +223,7 @@ export const ConversationsListScreen = ({ navigation }) => {
               <View style={styles.convRow}>
                 <View style={{ position: 'relative' }}>
                   <LinearGradient
-                    colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                    colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                     style={styles.onlineAvatar}
                   >
                     <Text style={styles.onlineAvatarText}>
@@ -283,14 +283,14 @@ export const ConversationsListScreen = ({ navigation }) => {
           {/* Featured Locality Community Group Banner */}
           <TouchableOpacity activeOpacity={0.9} onPress={handleOpenLocalityChat}>
             <LinearGradient
-              colors={colors.gradientCard || ['#2D151E', '#1F1117']}
+              colors={colors.gradientCard || ['#FFFFFF', '#FFF8F2']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={[styles.groupCard, { borderColor: colors.primary + '55' }]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <LinearGradient
-                  colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                  colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                   style={styles.groupIconBox}
                 >
                   <Ionicons name="shield-checkmark" size={24} color="#FFFFFF" />
@@ -341,7 +341,7 @@ export const ConversationsListScreen = ({ navigation }) => {
 
                 <TouchableOpacity onPress={handleOpenLocalityChat} activeOpacity={0.85}>
                   <LinearGradient
-                    colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                    colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.openChatBtn}

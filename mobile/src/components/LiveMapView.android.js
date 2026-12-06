@@ -205,13 +205,13 @@ export const LiveMapView = ({
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; font-family: sans-serif; background: #130B0E; }
-    .user-marker { background: rgba(244, 100, 132, 0.25); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
-    .user-dot { width: 14px; height: 14px; background: #F46484; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 0 10px #F46484; }
+    body, html, #map { margin: 0; padding: 0; width: 100%; height: 100%; font-family: sans-serif; background: #FAFAFB; }
+    .user-marker { background: rgba(202, 40, 81, 0.22); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
+    .user-dot { width: 14px; height: 14px; background: #CA2851; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 0 10px #FF6766; }
     .place-pin { color: white; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
     .sos-wrap { display: flex; flex-direction: column; align-items: center; }
-    .sos-tag { background: #C81938; color: white; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 8px; border: 1.5px solid white; white-space: nowrap; margin-bottom: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
-    .sos-marker { background: #C81938; color: white; border-radius: 50%; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 17px; border: 2.5px solid white; box-shadow: 0 0 12px rgba(200,25,56,0.8); }
+    .sos-tag { background: #CA2851; color: white; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 8px; border: 1.5px solid white; white-space: nowrap; margin-bottom: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+    .sos-marker { background: #CA2851; color: white; border-radius: 50%; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 17px; border: 2.5px solid white; box-shadow: 0 0 12px rgba(202,40,81,0.75); }
     .helper-marker { background: #10B981; color: white; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid white; }
     .popup-title { font-weight: 700; color: #1E1216; font-size: 13px; margin-bottom: 4px; }
     .popup-desc { font-size: 11px; color: #5D444C; margin-bottom: 6px; line-height: 1.35; }
@@ -235,8 +235,8 @@ export const LiveMapView = ({
       markersLayer.clearLayers();
 
       L.circle([data.centerLat, data.centerLon], {
-        color: 'rgba(244, 100, 132, 0.7)',
-        fillColor: 'rgba(244, 100, 132, 0.16)',
+        color: 'rgba(202, 40, 81, 0.72)',
+        fillColor: 'rgba(255, 103, 102, 0.16)',
         fillOpacity: 0.45,
         weight: 2,
         radius: 500
@@ -279,7 +279,7 @@ export const LiveMapView = ({
           iconAnchor: [65, 38]
         });
         var m = L.marker([s.lat, s.lon], { icon: sIcon }).addTo(markersLayer);
-        m.bindPopup('<div class="popup-title" style="color:#C81938;">🚨 SOS • ' + s.typeLabel + '</div><div class="popup-desc">Status: ' + s.status + (s.senderName ? '<br/>Citizen: ' + s.senderName : '') + '</div>');
+        m.bindPopup('<div class="popup-title" style="color:#CA2851;">🚨 SOS • ' + s.typeLabel + '</div><div class="popup-desc">Status: ' + s.status + (s.senderName ? '<br/>Citizen: ' + s.senderName : '') + '</div>');
         m.on('click', function() {
           try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SELECT_SOS', id: s.id })); } catch(e) {}
         });

@@ -220,19 +220,19 @@ export default function SosLiveMap({
   }, [sosAlerts, stations, focusedAlertId, onSelectAlert]);
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-xl overflow-hidden border border-slate-800 bg-slate-950`}>
+    <div className={`relative w-full ${heightClass} sc-card rounded-2xl overflow-hidden`}>
       <div ref={mapContainerRef} className="w-full h-full z-0" />
       {initLat == null && (
-        <div className="absolute inset-0 z-[300] flex items-center justify-center bg-slate-950/90 text-slate-300 text-xs">
+        <div className="absolute inset-0 z-[300] flex items-center justify-center sc-shell sc-muted text-xs">
           Acquiring command jurisdiction coordinates... Click "🎯 My City GPS" or select a locality.
         </div>
       )}
-      <div className="absolute top-3 right-3 z-[400] bg-slate-900/90 border border-slate-700 text-slate-200 text-[11px] px-3 py-1.5 rounded-lg shadow flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+      <div className="absolute top-3 right-3 z-[400] sc-card sc-text text-[11px] px-3 py-1.5 rounded-full flex items-center gap-2">
+        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
         <span>City Map: <strong>{cityCenter?.name || 'Live Watch'}</strong></span>
       </div>
       {sosAlerts.length === 0 && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/90 border border-slate-700 text-slate-300 text-xs px-3 py-1.5 rounded-full shadow">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[400] sc-card sc-text-2 text-xs px-3.5 py-1.5 rounded-full">
           City clear — Live SOS pins appear automatically when triggered
         </div>
       )}

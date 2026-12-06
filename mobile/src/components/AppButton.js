@@ -29,7 +29,7 @@ export const AppButton = ({
   };
 
   const getFlatBackgroundColor = () => {
-    if (disabled) return isDark ? 'rgba(139, 92, 246, 0.22)' : colors.border;
+    if (disabled) return isDark ? 'rgba(255, 103, 102, 0.20)' : colors.border;
     if (variant === 'outline' || variant === 'text') return 'transparent';
     return colors.primary;
   };
@@ -39,7 +39,7 @@ export const AppButton = ({
     switch (variant) {
       case 'outline':
       case 'text':
-        return isDark ? '#E9D5FF' : colors.primary;
+        return isDark ? '#FFB173' : colors.primary;
       case 'secondary':
       case 'danger':
       case 'primary':
@@ -114,7 +114,7 @@ export const AppButton = ({
         {
           backgroundColor: getFlatBackgroundColor(),
           borderRadius,
-          borderColor: variant === 'outline' ? (isDark ? 'rgba(167, 139, 250, 0.45)' : colors.primary) : 'transparent',
+          borderColor: variant === 'outline' ? (isDark ? 'rgba(255, 103, 102, 0.5)' : colors.primary) : 'transparent',
           borderWidth: variant === 'outline' ? 1.5 : 0
         },
         style
@@ -127,14 +127,14 @@ export const AppButton = ({
 
 const styles = StyleSheet.create({
   outerShadow: {
-    shadowColor: '#C81938',
+    shadowColor: '#CA2851',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.22,
     shadowRadius: 10,
-    elevation: 5
+    elevation: 4
   },
   dangerGlow: {
-    shadowColor: '#F43F5E'
+    shadowColor: '#FF6766'
   },
   base: {
     flexDirection: 'row',

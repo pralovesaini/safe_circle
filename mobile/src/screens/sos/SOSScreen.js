@@ -727,7 +727,7 @@ export const SOSScreen = ({ navigation, route }) => {
                     accessibilityLabel="Activate Emergency SOS"
                   >
                     <LinearGradient
-                      colors={colors.gradientDanger || ['#FF5C77', '#C81938']}
+                      colors={colors.gradientDanger || ['#CA2851', '#FF6766']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={styles.bigSosButton}
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 10,
-    shadowColor: '#C81938',
+    shadowColor: '#CA2851',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.45,
     shadowRadius: 14

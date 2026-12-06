@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api, getApiBaseUrl, setApiBaseUrl } from './api';
 import SosLiveMap, { getSosCoordinates, formatSosTypeLabel } from './components/SosLiveMap';
 
@@ -16,11 +16,11 @@ const TABS = [
 ];
 
 const REPORT_STATUS_STYLES = {
-  REPORTED: 'bg-slate-800 text-slate-200 border border-slate-700',
-  COMMUNITY_VERIFIED: 'bg-blue-950 text-blue-300 border border-blue-700',
-  UNDER_REVIEW: 'bg-amber-950 text-amber-300 border border-amber-700',
-  RESOLVED: 'bg-emerald-950 text-emerald-300 border border-emerald-700',
-  DISMISSED: 'bg-rose-950 text-rose-300 border border-rose-700'
+  REPORTED: 'bg-slate-100 text-slate-800 border border-slate-300',
+  COMMUNITY_VERIFIED: 'bg-sky-50 text-sky-800 border border-sky-200',
+  UNDER_REVIEW: 'bg-[#FFE3B3]/60 text-amber-900 border border-[#FFB173]',
+  RESOLVED: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  DISMISSED: 'bg-rose-50 text-[#CA2851] border border-rose-200'
 };
 
 const QUICK_ACTION_PRESETS = {
@@ -51,10 +51,20 @@ function formatAuditSummary(log) {
 export default function App() {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('safecircle_admin_token'));
+  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('safecircle_admin_theme') || 'light');
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.setAttribute('content', themeMode);
+      localStorage.setItem('safecircle_admin_theme', themeMode);
+    } catch (e) {}
+  }, [themeMode]);
 
   // Server connection switcher
   const [apiTarget, setApiTarget] = useState(getApiBaseUrl());
@@ -548,6 +558,22 @@ export default function App() {
     ['ACTIVE', 'RESPONDER_ACKNOWLEDGED', 'ASSISTANCE_IN_PROGRESS'].includes(a.status)
   );
 
+  // Auto-select latest SOS thread when visiting Emergency Threads tab if none selected
+  useEffect(() => {
+    if (activeTab === 'emergency_convos' && !selectedSosConvo && sosAlerts.length > 0) {
+      const firstActive = activeSosAlerts[0] || sosAlerts[0];
+      if (firstActive?._id) {
+        openEmergencyConvo(firstActive._id);
+      }
+    }
+  }, [activeTab, selectedSosConvo, sosAlerts]);
+
+  useEffect(() => {
+    if (convoDetails?.messages?.length > 0) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [convoDetails?.messages?.length, selectedSosConvo]);
+
   const filteredReports = reports.filter((r) => {
     const matchStatus = reportStatusFilter === 'ALL' || r.reportStatus === reportStatusFilter;
     const q = reportSearch.trim().toLowerCase();
@@ -562,29 +588,41 @@ export default function App() {
   // Login screen
   if (!token || !user) {
     return (
-      <div className="min-h-screen bg-[#130B0E] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-[#1E1217] border border-rose-900/50 rounded-2xl p-8 shadow-2xl">
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#F46484] to-[#C81938] text-white font-extrabold text-2xl mb-4 shadow-lg shadow-rose-600/30">
+      <div className="min-h-screen sc-shell flex items-center justify-center p-6">
+        <div className="max-w-md w-full sc-card rounded-2xl p-8">
+          <div className="flex justify-end mb-2">
+            <button
+              type="button"
+              onClick={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+              className="px-2.5 py-1 sc-btn-soft rounded-full text-[11px] font-semibold"
+            >
+              {themeMode === 'light' ? '🌙 Dark Mode' : '☀️ White Mode'}
+            </button>
+          </div>
+          <div className="text-center mb-7">
+            <div
+              className="inline-flex items-center justify-center w-16 h-16 rounded-2xl text-white font-extrabold text-2xl mb-4 shadow-lg"
+              style={{ background: 'var(--sc-gradient-sunset)' }}
+            >
               SC
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              SafeCircle Police & Command Console
+            <h1 className="text-2xl font-bold tracking-tight sc-text">
+              SafeCircle Command Console
             </h1>
-            <p className="text-sm text-rose-200/70 mt-1">
-              Live City SOS Map, Incident Resolution & Moderator Portal
+            <p className="text-xs sc-muted mt-1.5">
+              Live City SOS Map, Incident Resolution & Dispatch Portal
             </p>
           </div>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-950/80 border border-red-800/80 rounded-lg text-xs text-red-200">
-              {error}
+            <div className="mb-4 p-3 bg-rose-50 border border-[#FF6766] rounded-lg text-xs text-[#CA2851] font-medium">
+              ⚠ {error}
             </div>
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-rose-200/80 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold sc-text-2 uppercase tracking-wider mb-1">
                 Official Police / Moderator Email
               </label>
               <input
@@ -593,11 +631,11 @@ export default function App() {
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 required
-                className="w-full px-4 py-2.5 bg-[#170E12] border border-rose-900/50 rounded-lg text-sm text-white focus:outline-none focus:border-[#F46484]"
+                className="w-full px-4 py-2.5 sc-input rounded-xl text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-rose-200/80 uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold sc-text-2 uppercase tracking-wider mb-1">
                 Password
               </label>
               <input
@@ -606,25 +644,25 @@ export default function App() {
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 required
-                className="w-full px-4 py-2.5 bg-[#170E12] border border-rose-900/50 rounded-lg text-sm text-white focus:outline-none focus:border-[#F46484]"
+                className="w-full px-4 py-2.5 sc-input rounded-xl text-sm"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-gradient-to-r from-[#F46484] to-[#C81938] hover:opacity-95 text-white font-semibold rounded-lg text-sm shadow-md transition disabled:opacity-50"
+              className="w-full py-2.5 sc-marple-btn font-semibold rounded-xl text-sm disabled:opacity-50"
             >
-              {loading ? 'Authenticating (Render wakes ~45s if idle)...' : 'Sign In to Command Portal'}
+              {loading ? 'Authenticating...' : 'Sign In to Command Portal'}
             </button>
           </form>
 
-          <div className="mt-6 pt-4 border-t border-rose-900/40 text-xs text-rose-200/70">
+          <div className="mt-6 pt-4 border-t border-[var(--sc-border)] text-xs sc-muted">
             <div className="flex items-center justify-between">
               <span className="truncate max-w-[240px]">API: {apiTarget}</span>
               <button
                 type="button"
                 onClick={() => setShowApiInput((p) => !p)}
-                className="text-[#F46484] font-semibold hover:underline"
+                className="text-[#CA2851] font-semibold hover:underline"
               >
                 {showApiInput ? 'Close' : 'Switch Server'}
               </button>
@@ -635,14 +673,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setApiTarget(setApiBaseUrl('https://safe-circle-p590.onrender.com/api'))}
-                    className="px-2 py-1 bg-[#29171E] border border-rose-800/40 rounded text-[11px] hover:border-[#F46484]"
+                    className="px-2.5 py-1 sc-btn-soft rounded-lg text-[11px] font-medium"
                   >
                     Use Render Cloud
                   </button>
                   <button
                     type="button"
                     onClick={() => setApiTarget(setApiBaseUrl('/api'))}
-                    className="px-2 py-1 bg-[#29171E] border border-rose-800/40 rounded text-[11px] hover:border-[#F46484]"
+                    className="px-2.5 py-1 sc-btn-soft rounded-lg text-[11px] font-medium"
                   >
                     Use Local Proxy
                   </button>
@@ -653,7 +691,7 @@ export default function App() {
                   onChange={(e) => setApiTarget(e.target.value)}
                   onBlur={() => setApiTarget(setApiBaseUrl(apiTarget))}
                   placeholder="https://safe-circle-p590.onrender.com/api"
-                  className="w-full px-3 py-1.5 bg-[#170E12] border border-rose-900/50 rounded text-xs text-white"
+                  className="w-full px-3 py-1.5 sc-input rounded-lg text-xs"
                 />
               </div>
             )}
@@ -664,36 +702,47 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#130B0E] text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen sc-shell flex flex-col font-sans">
       {/* Top Header */}
-      <header className="bg-[#180E12] border-b border-rose-900/40 px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
+      <header className="sc-header px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#F46484] to-[#C81938] flex items-center justify-center font-bold text-white shadow-md">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-white shadow-md"
+            style={{ background: 'var(--sc-gradient-sunset)' }}
+          >
             SC
           </div>
           <div>
-            <h1 className="text-base font-bold tracking-tight text-white flex items-center gap-2">
-              SafeCircle Police & Moderator Command
+            <h1 className="text-base font-bold tracking-tight sc-text flex items-center gap-2">
+              SafeCircle Police &amp; Moderator Command
               {activeSosAlerts.length > 0 && (
-                <span className="text-[10px] uppercase font-extrabold bg-red-600 text-white px-2.5 py-0.5 rounded-full animate-pulse">
+                <span className="text-[10px] uppercase font-extrabold bg-[#CA2851] text-white px-2.5 py-0.5 rounded-full animate-pulse shadow-sm">
                   🚨 {activeSosAlerts.length} LIVE SOS
                 </span>
               )}
             </h1>
-            <p className="text-xs text-rose-200/65">
-              Jurisdiction: <span className="text-slate-200 font-medium">{cityCenter?.name || 'All Jurisdictions'}</span>
+            <p className="text-xs sc-muted">
+              Jurisdiction: <span className="sc-text font-semibold">{cityCenter?.name || 'All Jurisdictions'}</span>
             </p>
           </div>
         </div>
 
         <div className="flex items-center space-x-3">
+          <button
+            type="button"
+            onClick={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+            className="px-3 py-1.5 sc-btn-soft rounded-full text-xs font-semibold"
+            title="Switch Light / Dark theme"
+          >
+            {themeMode === 'light' ? '🌙 Dark' : '☀️ White'}
+          </button>
           <div className="text-right">
-            <p className="text-xs font-semibold text-slate-100">{user.fullName || user.email}</p>
-            <p className="text-[10px] font-bold text-[#F46484] uppercase tracking-wider">{user.role}</p>
+            <p className="text-xs font-semibold sc-text">{user.fullName || user.email}</p>
+            <p className="text-[10px] font-bold text-[#CA2851] uppercase tracking-wider">{user.role}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="px-3 py-1.5 bg-[#29171E] hover:bg-[#381E28] text-xs text-slate-100 rounded-lg border border-rose-900/50 transition"
+            className="px-3 py-1.5 sc-btn-soft text-xs font-semibold rounded-lg"
           >
             Sign Out
           </button>
@@ -702,32 +751,30 @@ export default function App() {
 
       {/* Banners */}
       {successMsg && (
-        <div className="bg-emerald-950 border-b border-emerald-800 text-emerald-300 px-6 py-2 text-xs flex justify-between items-center">
+        <div className="bg-emerald-50 border-b border-emerald-200 text-emerald-800 px-6 py-2 text-xs font-medium flex justify-between items-center">
           <span>✓ {successMsg}</span>
-          <button onClick={() => setSuccessMsg(null)} className="text-emerald-400 font-bold">×</button>
+          <button onClick={() => setSuccessMsg(null)} className="font-bold">×</button>
         </div>
       )}
       {error && (
-        <div className="bg-red-950 border-b border-red-800 text-red-300 px-6 py-2 text-xs flex justify-between items-center">
+        <div className="bg-rose-50 border-b border-[#FF6766] text-[#CA2851] px-6 py-2 text-xs font-medium flex justify-between items-center">
           <span>⚠ {error}</span>
-          <button onClick={() => setError(null)} className="text-red-400 font-bold">×</button>
+          <button onClick={() => setError(null)} className="font-bold">×</button>
         </div>
       )}
 
       {/* Main Body */}
       <div className="flex-1 flex overflow-hidden">
-        <aside className="w-64 bg-[#180E12] border-r border-rose-900/40 p-3 space-y-1 overflow-y-auto shrink-0">
-          <div className="px-3 py-2 text-[10px] font-bold text-rose-200/50 uppercase tracking-wider">
+        <aside className="w-64 sc-sidebar p-3 space-y-1 overflow-y-auto shrink-0">
+          <div className="px-3 py-2 text-[10px] font-bold sc-muted uppercase tracking-wider">
             Command Navigation
           </div>
           {TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs font-medium text-left transition ${
-                activeTab === tab.id
-                  ? 'bg-gradient-to-r from-[#F46484] to-[#C81938] text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-[#29171E] hover:text-white'
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition ${
+                activeTab === tab.id ? 'sc-marple-btn' : 'sc-nav-idle'
               }`}
             >
               <span className="flex items-center gap-2.5 truncate">
@@ -735,7 +782,7 @@ export default function App() {
                 <span className="truncate">{tab.label}</span>
               </span>
               {tab.id === 'sos_monitoring' && activeSosAlerts.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white animate-pulse">
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#CA2851] text-white border border-white/40 animate-pulse">
                   {activeSosAlerts.length}
                 </span>
               )}
@@ -743,17 +790,17 @@ export default function App() {
           ))}
         </aside>
 
-        <main className="flex-1 overflow-y-auto p-6 bg-[#130B0E]">
+        <main className="flex-1 overflow-y-auto p-6 sc-shell">
           {/* TAB 1: LIVE CITY MAP & COMMAND DASHBOARD */}
           {activeTab === 'overview' && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                  <h2 className="text-xl font-bold sc-text flex items-center gap-2">
                     🗺️ Live City SOS Command Map
                   </h2>
-                  <p className="text-xs text-rose-200/65">
-                    Monitoring {cityCenter?.name || 'all city areas'} — Active SOS alerts update every 5s
+                  <p className="text-xs sc-muted">
+                    Monitoring {cityCenter?.name || 'all city areas'} — Active SOS alerts update every 4s
                   </p>
                 </div>
 
@@ -772,7 +819,7 @@ export default function App() {
                           });
                         }
                       }}
-                      className="px-3 py-1.5 bg-[#1E1217] border border-rose-900/50 rounded-lg text-xs text-white"
+                      className="px-3 py-1.5 sc-input rounded-xl text-xs font-medium"
                     >
                       {!cityCenter?.name && <option value="">Select City / Locality...</option>}
                       {cityCenter?.name && <option value={cityCenter.name}>City: {cityCenter.name}</option>}
@@ -788,7 +835,7 @@ export default function App() {
 
                   <button
                     onClick={detectOfficerCityGps}
-                    className="px-3 py-1.5 bg-[#F46484] hover:opacity-90 text-white rounded-lg text-xs font-semibold"
+                    className="px-3.5 py-1.5 sc-marple-btn rounded-xl text-xs font-semibold"
                   >
                     🎯 My City GPS
                   </button>
@@ -807,10 +854,10 @@ export default function App() {
                   />
                 </div>
 
-                <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-4 flex flex-col h-[460px]">
-                  <div className="flex items-center justify-between pb-3 border-b border-rose-900/40">
-                    <h3 className="text-sm font-bold text-white">🚨 Live SOS Feed</h3>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-950 text-red-400 border border-red-800">
+                <div className="sc-card rounded-2xl p-4 flex flex-col h-[460px]">
+                  <div className="flex items-center justify-between pb-3 border-b border-[var(--sc-border)]">
+                    <h3 className="text-sm font-bold sc-text">🚨 Live SOS Feed</h3>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-[#CA2851] border border-[#FF6766]/40">
                       {activeSosAlerts.length} Active
                     </span>
                   </div>
@@ -826,30 +873,30 @@ export default function App() {
                       return (
                         <div
                           key={s._id}
-                          className={`p-3 rounded-lg border space-y-2 transition ${
+                          className={`p-3 rounded-xl border space-y-2 transition ${
                             focusedSosId === s._id
-                              ? 'bg-red-950/40 border-red-500'
-                              : 'bg-[#170E12] border-rose-900/30'
+                              ? 'bg-[#FFF0F3] border-[#CA2851] ring-1 ring-[#CA2851]'
+                              : 'sc-card-soft'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-red-400">
+                            <span className="text-xs font-extrabold text-[#CA2851]">
                               🚨 {typeInfo.icon} {typeInfo.label}
                             </span>
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white animate-pulse">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CA2851] text-white animate-pulse">
                               {s.status}
                             </span>
                           </div>
 
-                          <div className="text-[11px] text-slate-300 space-y-0.5">
-                            <p className="font-semibold text-white">
+                          <div className="text-[11px] sc-text-2 space-y-0.5">
+                            <p className="font-semibold sc-text">
                               Citizen: {s.sender?.fullName || 'SafeCircle User'}
                             </p>
-                            <p className="text-slate-400">
+                            <p className="sc-muted">
                               Area: {s.locality?.name || s.approximateLocation?.address || 'City Area'}
                             </p>
                             {coords && (
-                              <p className="font-mono text-emerald-300 text-[10px]">
+                              <p className="font-mono text-emerald-700 text-[10px]">
                                 GPS: {coords.lat.toFixed(5)}°N, {coords.lon.toFixed(5)}°E
                               </p>
                             )}
@@ -859,14 +906,14 @@ export default function App() {
                             {coords && (
                               <button
                                 onClick={() => setFocusedSosId(s._id)}
-                                className="px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-[11px] font-semibold"
+                                className="px-2.5 py-1 bg-[#CA2851] hover:opacity-90 text-white rounded-lg text-[11px] font-semibold"
                               >
                                 📍 Locate
                               </button>
                             )}
                             <button
                               onClick={() => handleRespondToSos(s._id)}
-                              className="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded text-[11px] font-semibold"
+                              className="px-2.5 py-1 bg-[#FFB173] hover:opacity-90 text-[#1A1115] rounded-lg text-[11px] font-bold"
                             >
                               🚓 Dispatch
                             </button>
@@ -875,7 +922,7 @@ export default function App() {
                                 href={navUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold"
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-semibold"
                               >
                                 🗺️ Navigate
                               </a>
@@ -885,13 +932,13 @@ export default function App() {
                                 setActiveTab('emergency_convos');
                                 openEmergencyConvo(s._id);
                               }}
-                              className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-semibold"
+                              className="px-2.5 py-1 sc-marple-btn rounded-lg text-[11px] font-semibold"
                             >
                               💬 Communicate
                             </button>
                             <button
                               onClick={() => handleResolveSos(s._id)}
-                              className="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded text-[11px] font-semibold"
+                              className="px-2.5 py-1 sc-btn-soft rounded-lg text-[11px] font-semibold"
                             >
                               ✓ Close
                             </button>
@@ -901,10 +948,10 @@ export default function App() {
                     })}
 
                     {activeSosAlerts.length === 0 && (
-                      <div className="text-center py-16 text-slate-400 text-xs space-y-2">
+                      <div className="text-center py-16 sc-muted text-xs space-y-2">
                         <div className="text-3xl">🛡️</div>
-                        <p className="font-semibold">No Active SOS Alerts</p>
-                        <p>When any citizen presses SOS, live location & type appear immediately.</p>
+                        <p className="font-semibold sc-text">No Active SOS Alerts</p>
+                        <p>When any citizen presses SOS, live location &amp; type appear immediately.</p>
                       </div>
                     )}
                   </div>
@@ -917,51 +964,51 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveTab('sos_monitoring')}
-                      className="text-left bg-[#1E1217] border border-rose-900/40 hover:border-red-600 rounded-xl p-4 transition"
+                      className="text-left sc-card hover:border-[#CA2851] rounded-2xl p-4 transition"
                     >
-                      <p className="text-xs text-slate-400 font-medium">Active SOS Alerts</p>
-                      <p className="text-2xl font-bold text-red-400 mt-1">{activeSosAlerts.length}</p>
-                      <p className="text-[10px] text-red-300 mt-1">Manage SOS queue ›</p>
+                      <p className="text-xs sc-muted font-medium">Active SOS Alerts</p>
+                      <p className="text-2xl font-bold text-[#CA2851] mt-1">{activeSosAlerts.length}</p>
+                      <p className="text-[11px] text-[#FF6766] font-semibold mt-1">Manage SOS queue ›</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('reports')}
-                      className="text-left bg-[#1E1217] border border-rose-900/40 hover:border-[#F46484] rounded-xl p-4 transition"
+                      className="text-left sc-card hover:border-[#CA2851] rounded-2xl p-4 transition"
                     >
-                      <p className="text-xs text-slate-400 font-medium">Incident Reports</p>
-                      <p className="text-2xl font-bold text-white mt-1">
+                      <p className="text-xs sc-muted font-medium">Incident Reports</p>
+                      <p className="text-2xl font-bold sc-text mt-1">
                         {overviewData.counts?.reports || 0}
-                        <span className="text-xs font-normal text-emerald-400 ml-2">
+                        <span className="text-xs font-semibold text-emerald-600 ml-2">
                           ({overviewData.counts?.resolvedReports || 0} resolved)
                         </span>
                       </p>
-                      <p className="text-[10px] text-[#F46484] mt-1">Verify & Resolve reports ›</p>
+                      <p className="text-[11px] text-[#CA2851] font-semibold mt-1">Verify &amp; Resolve reports ›</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('users')}
-                      className="text-left bg-[#1E1217] border border-rose-900/40 hover:border-indigo-500 rounded-xl p-4 transition"
+                      className="text-left sc-card hover:border-[#FFB173] rounded-2xl p-4 transition"
                     >
-                      <p className="text-xs text-slate-400 font-medium">Citizens Registered</p>
-                      <p className="text-2xl font-bold text-indigo-300 mt-1">{overviewData.counts?.users || 0}</p>
-                      <p className="text-[10px] text-indigo-300 mt-1">Verify or restrict users ›</p>
+                      <p className="text-xs sc-muted font-medium">Citizens Registered</p>
+                      <p className="text-2xl font-bold sc-text mt-1">{overviewData.counts?.users || 0}</p>
+                      <p className="text-[11px] text-[#CA2851] font-semibold mt-1">Verify or restrict users ›</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('police_stations')}
-                      className="text-left bg-[#1E1217] border border-rose-900/40 hover:border-emerald-500 rounded-xl p-4 transition"
+                      className="text-left sc-card hover:border-emerald-500 rounded-2xl p-4 transition"
                     >
-                      <p className="text-xs text-slate-400 font-medium">Police Stations Mapped</p>
-                      <p className="text-2xl font-bold text-emerald-400 mt-1">{stations.length}</p>
-                      <p className="text-[10px] text-emerald-300 mt-1">Manage directory ›</p>
+                      <p className="text-xs sc-muted font-medium">Police Stations Mapped</p>
+                      <p className="text-2xl font-bold text-emerald-600 mt-1">{stations.length}</p>
+                      <p className="text-[11px] text-emerald-700 font-semibold mt-1">Manage directory ›</p>
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-5">
+                    <div className="sc-card rounded-2xl p-5">
                       <div className="flex items-center justify-between mb-3">
-                        <h3 className="text-sm font-semibold text-slate-100">Recent Incident Reports</h3>
-                        <button onClick={() => setActiveTab('reports')} className="text-xs text-[#F46484] hover:underline">
+                        <h3 className="text-sm font-bold sc-text">Recent Incident Reports</h3>
+                        <button onClick={() => setActiveTab('reports')} className="text-xs text-[#CA2851] font-semibold hover:underline">
                           Open All ›
                         </button>
                       </div>
@@ -975,11 +1022,11 @@ export default function App() {
                                 setActiveTab('reports');
                                 openReportActionModal(r, r.reportStatus === 'REPORTED' ? 'UNDER_REVIEW' : 'RESOLVED');
                               }}
-                              className="w-full text-left p-3 bg-[#29171E] hover:border-[#F46484] rounded-lg border border-rose-900/40 flex justify-between items-center transition"
+                              className="w-full text-left p-3 sc-card-soft hover:border-[#CA2851] rounded-xl flex justify-between items-center transition"
                             >
                               <div className="min-w-0 pr-3">
-                                <span className="text-xs font-semibold text-white">{r.category}</span>
-                                <p className="text-[11px] text-slate-300 truncate">
+                                <span className="text-xs font-bold sc-text">{r.category}</span>
+                                <p className="text-[11px] sc-muted truncate">
                                   {r.sanitizedDescription || r.description}
                                 </p>
                               </div>
@@ -993,26 +1040,26 @@ export default function App() {
                             </button>
                           ))
                         ) : (
-                          <p className="text-xs text-slate-500">No recent reports found.</p>
+                          <p className="text-xs sc-muted">No recent reports found.</p>
                         )}
                       </div>
                     </div>
 
-                    <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-5">
-                      <h3 className="text-sm font-semibold text-slate-100 mb-3">Recent Command Audit Trail</h3>
+                    <div className="sc-card rounded-2xl p-5">
+                      <h3 className="text-sm font-bold sc-text mb-3">Recent Command Audit Trail</h3>
                       <div className="space-y-2">
                         {overviewData.recentAudits?.length > 0 ? (
                           overviewData.recentAudits.map((a) => (
-                            <div key={a._id} className="p-3 bg-[#29171E] rounded-lg border border-rose-900/40 text-xs">
-                              <div className="flex justify-between items-center text-slate-400 text-[10px]">
-                                <span className="font-mono text-[#F46484]">{a.action}</span>
+                            <div key={a._id} className="p-3 sc-card-soft rounded-xl text-xs">
+                              <div className="flex justify-between items-center sc-muted text-[10px]">
+                                <span className="font-mono font-bold text-[#CA2851]">{a.action}</span>
                                 <span>{new Date(a.timestamp || a.createdAt).toLocaleString()}</span>
                               </div>
-                              <p className="text-slate-200 mt-1 font-medium">{formatAuditSummary(a)}</p>
+                              <p className="sc-text mt-1 font-medium">{formatAuditSummary(a)}</p>
                             </div>
                           ))
                         ) : (
-                          <p className="text-xs text-slate-500">No recent audit entries.</p>
+                          <p className="text-xs sc-muted">No recent audit entries.</p>
                         )}
                       </div>
                     </div>
@@ -1030,32 +1077,32 @@ export default function App() {
               <div className="space-y-4">
                 <div className="flex flex-wrap justify-between items-center gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-white">SOS Emergency Map & Dispatch Log</h2>
-                    <p className="text-xs text-slate-400">
-                      Acknowledge, message, navigate to, and resolve active SOS alerts
+                    <h2 className="text-xl font-bold sc-text">SOS Emergency Map &amp; Dispatch Log</h2>
+                    <p className="text-xs sc-muted">
+                      Acknowledge, communicate with citizens, navigate to GPS pins, and resolve alerts
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setSosMapFilter('ACTIVE')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                        sosMapFilter === 'ACTIVE' ? 'bg-red-600 text-white' : 'bg-[#29171E] text-slate-300'
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                        sosMapFilter === 'ACTIVE' ? 'sc-marple-btn' : 'sc-btn-soft'
                       }`}
                     >
                       🚨 Active ({activeSosAlerts.length})
                     </button>
                     <button
                       onClick={() => setSosMapFilter('ALL')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                        sosMapFilter === 'ALL' ? 'bg-[#F46484] text-white' : 'bg-[#29171E] text-slate-300'
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                        sosMapFilter === 'ALL' ? 'sc-marple-btn' : 'sc-btn-soft'
                       }`}
                     >
                       All History ({sosAlerts.length})
                     </button>
                     <button
                       onClick={() => fetchTabData('sos_monitoring')}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#29171E] hover:bg-[#381E28] text-slate-200"
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold sc-btn-soft"
                     >
                       🔄 Refresh
                     </button>
@@ -1085,19 +1132,19 @@ export default function App() {
                     return (
                       <div
                         key={s._id}
-                        className={`bg-[#1E1217] border rounded-xl p-5 space-y-3 transition ${
-                          focusedSosId === s._id ? 'border-red-500 ring-1 ring-red-500' : 'border-rose-900/40'
+                        className={`sc-card rounded-2xl p-5 space-y-3 transition ${
+                          focusedSosId === s._id ? 'border-[#CA2851] ring-2 ring-[#CA2851]/30' : ''
                         }`}
                       >
                         <div className="flex justify-between items-center">
-                          <span className="text-xs font-bold text-red-400 uppercase tracking-wide">
+                          <span className="text-xs font-extrabold text-[#CA2851] uppercase tracking-wide">
                             🚨 SOS • {typeInfo.icon} {typeInfo.label}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               isActive
-                                ? 'bg-red-950 text-red-400 border border-red-800 animate-pulse'
-                                : 'bg-slate-800 text-slate-300'
+                                ? 'bg-rose-50 text-[#CA2851] border border-[#FF6766] animate-pulse'
+                                : 'bg-slate-100 text-slate-600 border border-slate-200'
                             }`}
                           >
                             {s.status}
@@ -1105,33 +1152,33 @@ export default function App() {
                         </div>
 
                         <div className="text-xs space-y-1">
-                          <p className="text-white font-semibold">
+                          <p className="sc-text font-semibold">
                             Citizen: {s.sender?.fullName || 'SafeCircle User'}{' '}
-                            <span className="text-slate-400 font-normal">({s.sender?.email || 'No email'})</span>
+                            <span className="sc-muted font-normal">({s.sender?.email || 'No email'})</span>
                           </p>
-                          <p className="text-slate-400">
-                            Locality: <span className="text-white font-medium">{s.locality?.name || s.approximateLocation?.address || 'City Area'}</span>
+                          <p className="sc-muted">
+                            Locality: <span className="sc-text font-medium">{s.locality?.name || s.approximateLocation?.address || 'City Area'}</span>
                           </p>
-                          <p className="text-slate-400">
+                          <p className="sc-muted">
                             {coords?.isPrecise ? 'Exact GPS' : 'Approx Location'}:{' '}
-                            <span className="text-emerald-300 font-mono">
+                            <span className="text-emerald-700 font-mono font-semibold">
                               {coords ? `${coords.lat.toFixed(5)}°N, ${coords.lon.toFixed(5)}°E` : 'Unavailable'}
                             </span>
                           </p>
-                          <p className="text-slate-400">
-                            Responders Assigned: <span className="text-emerald-400 font-bold">{s.responders?.length || 0}</span>
+                          <p className="sc-muted">
+                            Responders Assigned: <span className="text-emerald-700 font-bold">{s.responders?.length || 0}</span>
                           </p>
                         </div>
 
-                        <div className="pt-2 border-t border-rose-900/40 flex flex-wrap justify-between items-center gap-2">
-                          <span className="text-[10px] text-slate-500 font-mono">
+                        <div className="pt-2.5 border-t border-[var(--sc-border)] flex flex-wrap justify-between items-center gap-2">
+                          <span className="text-[10px] sc-muted font-mono">
                             {new Date(s.createdAt).toLocaleString()}
                           </span>
                           <div className="flex flex-wrap gap-1.5">
                             {coords && (
                               <button
                                 onClick={() => setFocusedSosId(s._id)}
-                                className="px-2.5 py-1 bg-red-600 hover:bg-red-500 rounded text-xs text-white font-medium"
+                                className="px-2.5 py-1 bg-[#CA2851] hover:opacity-90 rounded-lg text-xs text-white font-semibold"
                               >
                                 📍 Locate
                               </button>
@@ -1139,7 +1186,7 @@ export default function App() {
                             {isActive && (
                               <button
                                 onClick={() => handleRespondToSos(s._id)}
-                                className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 rounded text-xs text-white font-medium"
+                                className="px-2.5 py-1 bg-[#FFB173] hover:opacity-90 rounded-lg text-xs text-[#1A1115] font-bold"
                               >
                                 🚓 Acknowledge
                               </button>
@@ -1149,7 +1196,7 @@ export default function App() {
                                 href={navUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 rounded text-xs text-white font-medium"
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs text-white font-semibold"
                               >
                                 🗺️ Directions
                               </a>
@@ -1159,14 +1206,14 @@ export default function App() {
                                 setActiveTab('emergency_convos');
                                 openEmergencyConvo(s._id);
                               }}
-                              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 rounded text-xs text-white font-medium"
+                              className="px-2.5 py-1 sc-marple-btn rounded-lg text-xs font-semibold"
                             >
-                              💬 Thread →
+                              💬 Communicate →
                             </button>
                             {isActive && (
                               <button
                                 onClick={() => handleResolveSos(s._id)}
-                                className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded text-xs text-white font-medium"
+                                className="px-2.5 py-1 sc-btn-soft rounded-lg text-xs font-semibold"
                               >
                                 ✓ Resolve
                               </button>
@@ -1177,7 +1224,7 @@ export default function App() {
                     );
                   })}
                   {visibleSos.length === 0 && (
-                    <div className="col-span-2 p-8 text-center bg-[#1E1217] border border-rose-900/40 rounded-xl text-slate-500 text-xs">
+                    <div className="col-span-2 p-8 text-center sc-card rounded-2xl sc-muted text-xs">
                       No SOS emergency alerts match this filter.
                     </div>
                   )}
@@ -1186,134 +1233,298 @@ export default function App() {
             );
           })()}
 
-          {/* TAB 3: EMERGENCY CONVERSATIONS (WITH LIVE RESPONDER REPLY) */}
+          {/* TAB 3: SPLIT-PANE EMERGENCY DISPATCH CHAT */}
           {activeTab === 'emergency_convos' && (
             <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-bold text-white">Emergency SOS Threads</h2>
-                <p className="text-xs text-slate-400">
-                  Live emergency responder-citizen command communication
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold sc-text">Emergency SOS Dispatch Center</h2>
+                  <p className="text-xs sc-muted">
+                    Real-time bidirectional responder communication with live SOS citizens
+                  </p>
+                </div>
+                <button
+                  onClick={() => fetchTabData('emergency_convos')}
+                  className="px-3.5 py-1.5 sc-btn-soft rounded-xl text-xs font-semibold"
+                >
+                  🔄 Sync Threads
+                </button>
               </div>
 
-              {selectedSosConvo && convoDetails ? (
-                <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-6 space-y-4">
-                  <div className="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-rose-900/40">
-                    <div>
-                      <h3 className="text-sm font-bold text-white">
-                        SOS #{selectedSosConvo.slice(-6)} • {formatSosTypeLabel(convoDetails.alert?.emergencyType).label}
-                      </h3>
-                      <p className="text-xs text-slate-400">
-                        Status: <span className="text-red-400 font-semibold">{convoDetails.alert?.status}</span> • Responders:{' '}
-                        {convoDetails.alert?.responders?.length || 0}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {['ACTIVE', 'RESPONDER_ACKNOWLEDGED', 'ASSISTANCE_IN_PROGRESS'].includes(convoDetails.alert?.status) && (
-                        <>
-                          <button
-                            onClick={() => handleRespondToSos(selectedSosConvo)}
-                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-xs text-white rounded font-semibold"
-                          >
-                            🚓 Acknowledge / Dispatch
-                          </button>
-                          <button
-                            onClick={() => handleResolveSos(selectedSosConvo)}
-                            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-xs text-white rounded font-semibold"
-                          >
-                            ✓ Close SOS
-                          </button>
-                        </>
-                      )}
-                      <button
-                        onClick={() => setSelectedSosConvo(null)}
-                        className="px-3 py-1.5 bg-[#29171E] text-xs text-slate-300 rounded"
-                      >
-                        Back
-                      </button>
-                    </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                {/* Left Thread List */}
+                <div className="lg:col-span-4 sc-card rounded-2xl overflow-hidden flex flex-col min-h-[560px] max-h-[75vh]">
+                  <div className="px-4 py-3.5 border-b border-[var(--sc-border)] flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider sc-text-2">
+                      Incident Threads ({sosAlerts.length})
+                    </span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#CA2851] border border-[#FF6766]/30">
+                      {activeSosAlerts.length} Live
+                    </span>
                   </div>
 
-                  <div className="h-80 overflow-y-auto space-y-3 p-4 bg-[#130B0E] rounded-lg border border-rose-900/30 flex flex-col">
-                    {convoDetails.messages?.length > 0 ? (
-                      convoDetails.messages.map((m) => {
-                        const isAuthority = ['POLICE_ADMIN', 'MODERATOR'].includes(m.sender?.role) || m.isStaff;
-                        return (
+                  <div className="flex-1 overflow-y-auto divide-y divide-[var(--sc-border)]">
+                    {sosAlerts.map((s) => {
+                      const isSelected = selectedSosConvo === s._id;
+                      const isLive = ['ACTIVE', 'RESPONDER_ACKNOWLEDGED', 'ASSISTANCE_IN_PROGRESS'].includes(s.status);
+                      const typeInfo = formatSosTypeLabel(s.emergencyType);
+                      const senderName = s.sender?.fullName || 'SafeCircle Citizen';
+                      return (
+                        <button
+                          key={s._id}
+                          type="button"
+                          onClick={() => openEmergencyConvo(s._id)}
+                          className={`w-full text-left p-4 flex items-start gap-3 transition ${
+                            isSelected
+                              ? 'bg-[#FFF0F3]/80 border-l-4 border-l-[#CA2851]'
+                              : 'sc-row-hover'
+                          }`}
+                        >
                           <div
-                            key={m._id}
-                            className={`max-w-[82%] p-3 rounded-2xl text-xs ${
-                              isAuthority
-                                ? 'self-end bg-gradient-to-r from-[#F46484]/25 to-[#C81938]/25 border border-[#F46484]/50'
-                                : 'self-start bg-[#1E1217] border border-rose-900/40'
-                            }`}
+                            className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm"
+                            style={{ background: 'var(--sc-gradient-sunset)' }}
                           >
-                            <div className="flex justify-between gap-4 text-[10px] text-slate-400 mb-1">
-                              <span className={`font-bold ${isAuthority ? 'text-[#F46484]' : 'text-emerald-300'}`}>
-                                {m.sender?.fullName || 'Responder'} ({m.sender?.role || 'CITIZEN'})
-                              </span>
-                              <span>{new Date(m.createdAt).toLocaleTimeString()}</span>
-                            </div>
-                            <p className="text-slate-100 leading-relaxed">{m.text || m.content || m.message}</p>
+                            {senderName[0]?.toUpperCase() || 'S'}
                           </div>
-                        );
-                      })
-                    ) : (
-                      <p className="text-xs text-slate-500 text-center py-8">
-                        No messages sent in this emergency thread yet.
-                      </p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold sc-text truncate">{senderName}</span>
+                              <span className="text-[10px] sc-muted shrink-0">
+                                {new Date(s.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <span className="text-[11px] font-semibold text-[#CA2851]">
+                                {typeInfo.icon} {typeInfo.label}
+                              </span>
+                              <span className="text-[10px] sc-muted">•</span>
+                              <span className="text-[11px] sc-muted truncate">{s.locality?.name || 'Locality'}</span>
+                            </div>
+                            <div className="mt-1.5 flex items-center justify-between">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  isLive
+                                    ? 'bg-[#FFE3B3]/70 text-[#9E1B3D] border border-[#FFB173]'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                }`}
+                              >
+                                {isLive && <span className="w-1.5 h-1.5 rounded-full bg-[#CA2851] animate-pulse" />}
+                                {s.status.replace(/_/g, ' ')}
+                              </span>
+                              <span className="text-[10px] sc-muted font-medium">
+                                👥 {s.responders?.length || 0}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+
+                    {sosAlerts.length === 0 && (
+                      <div className="p-8 text-center sc-muted text-xs space-y-2">
+                        <div className="text-3xl">📡</div>
+                        <p className="font-semibold sc-text">No Emergency Threads</p>
+                        <p>Active SOS dispatches appear here automatically.</p>
+                      </div>
                     )}
                   </div>
+                </div>
 
-                  {['CLOSED', 'CANCELLED'].includes(convoDetails.alert?.status) ? (
-                    <div className="p-3 bg-[#130B0E] border border-rose-900/30 rounded-lg text-xs text-slate-400 text-center">
-                      This SOS emergency is {convoDetails.alert?.status} — messaging is closed.
-                    </div>
-                  ) : (
-                    <form onSubmit={handleSendSosReply} className="flex gap-2">
-                      <input
-                        type="text"
-                        value={sosReplyInput}
-                        onChange={(e) => setSosReplyInput(e.target.value)}
-                        placeholder="Send police dispatch update / communicate with citizen..."
-                        className="flex-1 px-4 py-2.5 bg-[#130B0E] border border-rose-900/40 rounded-lg text-xs text-white focus:outline-none focus:border-[#F46484]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={sendingSosReply || !sosReplyInput.trim()}
-                        className="px-5 py-2.5 bg-gradient-to-r from-[#F46484] to-[#C81938] text-white text-xs font-semibold rounded-lg disabled:opacity-50"
-                      >
-                        {sendingSosReply ? 'Sending...' : 'Send Reply ➤'}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {sosAlerts.map((s) => (
-                    <button
-                      key={s._id}
-                      onClick={() => openEmergencyConvo(s._id)}
-                      className="text-left p-4 bg-[#1E1217] border border-rose-900/40 hover:border-[#F46484] rounded-xl transition"
-                    >
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs font-bold text-red-400">
-                          🚨 {formatSosTypeLabel(s.emergencyType).label}
-                        </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#29171E] text-slate-300">{s.status}</span>
+                {/* Right Active Chat Workspace */}
+                <div className="lg:col-span-8 sc-card rounded-2xl overflow-hidden flex flex-col min-h-[560px] max-h-[75vh]">
+                  {selectedSosConvo && convoDetails ? (
+                    <>
+                      {/* Sticky Dispatch Header */}
+                      <div className="px-5 py-3.5 border-b border-[var(--sc-border)] flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-11 h-11 rounded-full flex items-center justify-center text-white font-extrabold text-base shrink-0 shadow-sm"
+                            style={{ background: 'var(--sc-gradient-sunset)' }}
+                          >
+                            {(convoDetails.alert?.sender?.fullName || 'C')[0].toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-sm font-bold sc-text truncate">
+                                {convoDetails.alert?.sender?.fullName || 'SafeCircle Citizen'}
+                              </h3>
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFF0F2] text-[#CA2851] border border-[#FF6766]/40">
+                                SOS #{selectedSosConvo.slice(-6)}
+                              </span>
+                            </div>
+                            <p className="text-xs sc-muted mt-0.5">
+                              {formatSosTypeLabel(convoDetails.alert?.emergencyType).icon}{' '}
+                              {formatSosTypeLabel(convoDetails.alert?.emergencyType).label} • Status:{' '}
+                              <span className="font-semibold text-[#CA2851]">
+                                {convoDetails.alert?.status?.replace(/_/g, ' ')}
+                              </span>{' '}
+                              • 👥 {convoDetails.alert?.responders?.length || 0} Responders
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {convoDetails.alert?.mapPreviewUrl && (
+                            <a
+                              href={convoDetails.alert.mapPreviewUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1.5 sc-btn-soft rounded-xl text-xs font-semibold"
+                            >
+                              🗺️ Maps
+                            </a>
+                          )}
+                          {['ACTIVE', 'RESPONDER_ACKNOWLEDGED', 'ASSISTANCE_IN_PROGRESS'].includes(
+                            convoDetails.alert?.status
+                          ) && (
+                            <>
+                              <button
+                                onClick={() => handleRespondToSos(selectedSosConvo)}
+                                className="px-3 py-1.5 bg-[#FFB173] hover:opacity-90 text-xs text-[#1A1115] rounded-xl font-bold shadow-sm"
+                              >
+                                🚓 Acknowledge / Dispatch
+                              </button>
+                              <button
+                                onClick={() => handleResolveSos(selectedSosConvo)}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-xs text-white rounded-xl font-semibold shadow-sm"
+                              >
+                                ✓ Close SOS
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-xs text-white mt-1">{s.sender?.fullName || 'Citizen'}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        {s.locality?.name || 'City Area'} • {new Date(s.createdAt).toLocaleString()}
-                      </p>
-                    </button>
-                  ))}
-                  {sosAlerts.length === 0 && (
-                    <div className="col-span-2 bg-[#1E1217] border border-rose-900/40 rounded-xl p-6 text-center text-slate-400 text-xs">
-                      No SOS emergency threads available yet.
+
+                      {/* Full-Flex Airy Chat Canvas */}
+                      <div className="flex-1 overflow-y-auto sc-chat-canvas p-5 space-y-3 flex flex-col">
+                        {convoDetails.messages?.length > 0 ? (
+                          convoDetails.messages.map((m) => {
+                            const isSystem = ['SYSTEM_UPDATE', 'ALERT_BROADCAST'].includes(m.messageType);
+                            const isAuthority =
+                              ['POLICE_ADMIN', 'MODERATOR'].includes(m.sender?.role) || m.isStaff;
+
+                            if (isSystem) {
+                              return (
+                                <div
+                                  key={m._id}
+                                  className="self-center max-w-xl w-full bg-[#FFE3B3]/45 border border-[#FFB173] rounded-2xl px-4 py-2.5 text-xs"
+                                >
+                                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                                    <span className="font-extrabold text-[#CA2851] uppercase tracking-wide text-[10px]">
+                                      🛡️ {m.messageType === 'ALERT_BROADCAST' ? 'Official SOS Broadcast' : 'Dispatch System Update'}
+                                    </span>
+                                    <span className="text-[10px] sc-muted">
+                                      {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                  </div>
+                                  <p className="sc-text font-medium leading-relaxed">{m.text || m.content || m.message}</p>
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <div
+                                key={m._id}
+                                className={`max-w-[78%] flex flex-col ${isAuthority ? 'self-end items-end' : 'self-start items-start'}`}
+                              >
+                                <div className="flex items-center gap-1.5 mb-1 px-1 text-[11px]">
+                                  <span className={`font-bold ${isAuthority ? 'text-[#CA2851]' : 'sc-text-2'}`}>
+                                    {m.sender?.fullName || (isAuthority ? 'Dispatch Officer' : 'Citizen')}
+                                  </span>
+                                  {isAuthority && (
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#CA2851] text-white uppercase">
+                                      {m.sender?.role === 'POLICE_ADMIN' ? 'Police' : 'Mod'}
+                                    </span>
+                                  )}
+                                  <span className="sc-muted text-[10px]">
+                                    {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                </div>
+                                <div
+                                  className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                                    isAuthority
+                                      ? 'sc-bubble-staff rounded-br-sm'
+                                      : 'sc-bubble-peer rounded-bl-sm'
+                                  }`}
+                                >
+                                  <p>{m.text || m.content || m.message}</p>
+                                </div>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div className="flex-1 flex flex-col items-center justify-center sc-muted text-xs space-y-2 py-12">
+                            <div className="text-3xl">💬</div>
+                            <p className="font-semibold sc-text">Dispatch Channel Ready</p>
+                            <p>Send immediate instructions or reassurance to the citizen.</p>
+                          </div>
+                        )}
+                        <div ref={chatEndRef} />
+                      </div>
+
+                      {/* Quick Presets + IME-Safe Composer */}
+                      {['CLOSED', 'CANCELLED'].includes(convoDetails.alert?.status) ? (
+                        <div className="p-4 border-t border-[var(--sc-border)] bg-[var(--sc-surface-soft)] text-xs sc-muted text-center font-medium">
+                          🔒 This SOS incident is {convoDetails.alert?.status} — messaging is archived.
+                        </div>
+                      ) : (
+                        <div className="p-3.5 border-t border-[var(--sc-border)] space-y-2.5">
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              '🚓 Patrol unit dispatched — ETA 5 mins',
+                              '🛡️ Stay in a well-lit spot, we are tracking your SOS',
+                              '📞 Keep your phone line open, help is arriving'
+                            ].map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => setSosReplyInput(preset)}
+                                className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FFE3B3]/55 hover:bg-[#FFB173]/40 text-[#9E1B3D] border border-[#FFB173]/60 transition"
+                              >
+                                {preset}
+                              </button>
+                            ))}
+                          </div>
+
+                          <form onSubmit={handleSendSosReply} className="flex items-end gap-2.5">
+                            <label htmlFor="sos-dispatch-input" className="sr-only">
+                              Police dispatch message
+                            </label>
+                            <textarea
+                              id="sos-dispatch-input"
+                              rows={1}
+                              value={sosReplyInput}
+                              onChange={(e) => setSosReplyInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                  if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+                                  e.preventDefault();
+                                  handleSendSosReply(e);
+                                }
+                              }}
+                              placeholder="Type dispatch message to citizen (Enter to send)..."
+                              className="flex-1 px-4 py-2.5 sc-input rounded-2xl text-sm resize-none leading-snug"
+                            />
+                            <button
+                              type="submit"
+                              disabled={sendingSosReply || !sosReplyInput.trim()}
+                              className="px-5 py-2.5 sc-marple-btn text-xs font-bold rounded-full disabled:opacity-45 shrink-0"
+                            >
+                              {sendingSosReply ? 'Sending...' : 'Send Dispatch ➤'}
+                            </button>
+                          </form>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex-1 flex flex-col items-center justify-center sc-muted text-xs space-y-2 p-8">
+                      <div className="text-4xl">📡</div>
+                      <p className="text-sm font-bold sc-text">Select an Emergency Thread</p>
+                      <p>Choose an SOS incident from the left list to inspect messages and reply live.</p>
                     </div>
                   )}
                 </div>
-              )}
+              </div>
             </div>
           )}
 
@@ -1322,14 +1533,14 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Citizen Incident Reports & Action Console</h2>
-                  <p className="text-xs text-slate-400">
+                  <h2 className="text-xl font-bold sc-text">Citizen Incident Reports &amp; Action Console</h2>
+                  <p className="text-xs sc-muted">
                     Verify reports once, start investigation, or resolve problems — actions immediately sync to the Citizen Mobile App
                   </p>
                 </div>
                 <button
                   onClick={() => fetchTabData('reports')}
-                  className="px-3 py-1.5 bg-[#29171E] rounded-lg text-xs hover:bg-[#381E28]"
+                  className="px-3.5 py-1.5 sc-btn-soft rounded-xl text-xs font-semibold"
                 >
                   🔄 Refresh Reports
                 </button>
@@ -1343,8 +1554,8 @@ export default function App() {
                       onClick={() => setReportStatusFilter(st)}
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
                         reportStatusFilter === st
-                          ? 'bg-[#F46484] text-white'
-                          : 'bg-[#1E1217] text-slate-300 border border-rose-900/40'
+                          ? 'sc-marple-btn'
+                          : 'sc-btn-soft'
                       }`}
                     >
                       {st === 'COMMUNITY_VERIFIED' ? 'VERIFIED' : st.replace(/_/g, ' ')}
@@ -1356,23 +1567,23 @@ export default function App() {
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
                   placeholder="Search reports by locality or text..."
-                  className="px-3 py-1.5 bg-[#1E1217] border border-rose-900/40 rounded-lg text-xs text-white w-64"
+                  className="px-3.5 py-1.5 sc-input rounded-xl text-xs w-64"
                 />
               </div>
 
-              <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl overflow-x-auto">
+              <div className="sc-card rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#29171E] text-rose-200/70 uppercase text-[10px] tracking-wider border-b border-rose-900/40">
+                  <thead className="sc-thead uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="p-3">Category & Locality</th>
-                      <th className="p-3">Incident Description</th>
-                      <th className="p-3">Severity</th>
-                      <th className="p-3">Status & Verifications</th>
-                      <th className="p-3">Authority Action / Notes</th>
-                      <th className="p-3">Controls</th>
+                      <th className="p-3.5">Category &amp; Locality</th>
+                      <th className="p-3.5">Incident Description</th>
+                      <th className="p-3.5">Severity</th>
+                      <th className="p-3.5">Status &amp; Verifications</th>
+                      <th className="p-3.5">Authority Action / Notes</th>
+                      <th className="p-3.5">Controls</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-rose-900/30">
+                  <tbody className="divide-y divide-[var(--sc-border)]">
                     {filteredReports.map((r) => {
                       const isAlreadyVerified = ['COMMUNITY_VERIFIED', 'UNDER_REVIEW', 'RESOLVED'].includes(
                         r.reportStatus
@@ -1380,79 +1591,79 @@ export default function App() {
                       const isResolved = r.reportStatus === 'RESOLVED';
 
                       return (
-                        <tr key={r._id} className="hover:bg-[#29171E]/60">
-                          <td className="p-3 align-top">
-                            <p className="font-semibold text-white">{r.category}</p>
-                            <p className="text-[11px] text-rose-200/70">{r.locality?.name || 'N/A'}</p>
-                            <p className="text-[10px] text-slate-500 mt-0.5">
+                        <tr key={r._id} className="sc-row-hover">
+                          <td className="p-3.5 align-top">
+                            <p className="font-bold sc-text">{r.category}</p>
+                            <p className="text-[11px] text-[#CA2851] font-medium">{r.locality?.name || 'N/A'}</p>
+                            <p className="text-[10px] sc-muted mt-0.5">
                               {new Date(r.createdAt).toLocaleDateString()}
                             </p>
                           </td>
-                          <td className="p-3 align-top text-slate-200 max-w-xs">
+                          <td className="p-3.5 align-top sc-text-2 max-w-xs">
                             <p className="line-clamp-2">{r.sanitizedDescription || r.description}</p>
                             {r.latitude != null && r.longitude != null && (
                               <a
                                 href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-block text-[10px] text-emerald-400 hover:underline mt-1"
+                                className="inline-block text-[10px] text-emerald-700 font-semibold hover:underline mt-1"
                               >
                                 📍 View Coords ›
                               </a>
                             )}
                           </td>
-                          <td className="p-3 align-top">
+                          <td className="p-3.5 align-top">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 r.severity === 'CRITICAL'
-                                  ? 'bg-red-950 text-red-400 border border-red-800'
+                                  ? 'bg-rose-50 text-[#CA2851] border border-[#FF6766]'
                                   : r.severity === 'HIGH'
-                                  ? 'bg-orange-950 text-orange-400 border border-orange-800'
-                                  : 'bg-[#29171E] text-slate-300'
+                                  ? 'bg-[#FFE3B3]/70 text-amber-900 border border-[#FFB173]'
+                                  : 'bg-slate-100 text-slate-700 border border-slate-200'
                               }`}
                             >
                               {r.severity || 'MEDIUM'}
                             </span>
                           </td>
-                          <td className="p-3 align-top space-y-1">
+                          <td className="p-3.5 align-top space-y-1">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 REPORT_STATUS_STYLES[r.reportStatus] || REPORT_STATUS_STYLES.REPORTED
                               }`}
                             >
                               {(r.reportStatus || r.status || 'REPORTED').replace(/_/g, ' ')}
                             </span>
-                            <p className="text-[10px] text-slate-400">
+                            <p className="text-[10px] sc-muted">
                               ✓ {(r.verifiedBy?.length || r.verificationCount || 0)} verification(s)
                             </p>
                           </td>
-                          <td className="p-3 align-top max-w-xs">
+                          <td className="p-3.5 align-top max-w-xs">
                             {r.actionTaken ? (
                               <div>
-                                <p className="text-[11px] font-semibold text-emerald-300">{r.actionTaken}</p>
+                                <p className="text-[11px] font-semibold text-emerald-700">{r.actionTaken}</p>
                                 {r.resolutionNotes && (
-                                  <p className="text-[10px] text-slate-400 mt-0.5">{r.resolutionNotes}</p>
+                                  <p className="text-[10px] sc-muted mt-0.5">{r.resolutionNotes}</p>
                                 )}
                                 {r.reviewedBy?.fullName && (
-                                  <p className="text-[10px] text-rose-300/70 mt-0.5">
+                                  <p className="text-[10px] text-[#CA2851] mt-0.5">
                                     By {r.reviewedBy.fullName} ({r.reviewedBy.role})
                                   </p>
                                 )}
                               </div>
                             ) : (
-                              <span className="text-[11px] text-slate-500 italic">Pending review</span>
+                              <span className="text-[11px] sc-muted italic">Pending review</span>
                             )}
                           </td>
-                          <td className="p-3 align-top">
+                          <td className="p-3.5 align-top">
                             <div className="flex flex-wrap gap-1.5">
                               {isAlreadyVerified ? (
-                                <span className="px-2 py-1 rounded text-[10px] font-bold bg-emerald-950/60 text-emerald-400 border border-emerald-800/50 cursor-default">
+                                <span className="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default">
                                   ✓ Verified
                                 </span>
                               ) : (
                                 <button
                                   onClick={() => handleQuickVerifyReport(r)}
-                                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px] font-semibold"
+                                  className="px-2.5 py-1 bg-[#FFB173] hover:opacity-90 text-[#1A1115] rounded-lg text-[10px] font-bold"
                                 >
                                   Verify
                                 </button>
@@ -1465,7 +1676,7 @@ export default function App() {
                                     isResolved ? 'RESOLVED' : r.reportStatus === 'REPORTED' ? 'UNDER_REVIEW' : 'RESOLVED'
                                   )
                                 }
-                                className="px-2.5 py-1 bg-gradient-to-r from-[#F46484] to-[#C81938] hover:opacity-90 text-white rounded text-[10px] font-semibold"
+                                className="px-2.5 py-1 sc-marple-btn rounded-lg text-[10px] font-semibold"
                               >
                                 {isResolved ? 'Update Resolution' : 'Action / Resolve'}
                               </button>
@@ -1476,7 +1687,7 @@ export default function App() {
                     })}
                     {filteredReports.length === 0 && (
                       <tr>
-                        <td colSpan="6" className="p-6 text-center text-slate-500">
+                        <td colSpan="6" className="p-6 text-center sc-muted">
                           No reports match this filter.
                         </td>
                       </tr>
@@ -1486,33 +1697,33 @@ export default function App() {
               </div>
 
               {actionModalReport && (
-                <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
-                  <div className="bg-[#1E1217] border border-rose-800/60 rounded-2xl p-6 max-w-lg w-full space-y-4">
+                <div className="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="sc-card rounded-2xl p-6 max-w-lg w-full space-y-4">
                     <div className="flex justify-between items-start">
                       <div>
-                        <h3 className="text-base font-bold text-white">
+                        <h3 className="text-base font-bold sc-text">
                           Take Authority Action / Resolve Problem
                         </h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs sc-muted mt-0.5">
                           {actionModalReport.category} • {actionModalReport.locality?.name || 'Locality'}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActionModalReport(null)}
-                        className="text-slate-400 hover:text-white text-lg font-bold"
+                        className="sc-muted hover:text-[#CA2851] text-lg font-bold"
                       >
                         ×
                       </button>
                     </div>
 
-                    <div className="p-3 bg-[#130B0E] rounded-lg border border-rose-900/40 text-xs text-slate-300">
+                    <div className="p-3 sc-card-soft rounded-xl text-xs sc-text-2">
                       {actionModalReport.sanitizedDescription || actionModalReport.description}
                     </div>
 
                     <form onSubmit={handleSubmitReportAction} className="space-y-3">
                       <div>
-                        <label className="text-xs font-semibold text-rose-200/80 block mb-1">
+                        <label className="text-xs font-semibold sc-text-2 block mb-1">
                           New Report Status (visible on Citizen Mobile App)
                         </label>
                         <select
@@ -1522,7 +1733,7 @@ export default function App() {
                             setActionStatus(val);
                             setActionTakenText(QUICK_ACTION_PRESETS[val] || '');
                           }}
-                          className="w-full px-3 py-2 bg-[#130B0E] border border-rose-900/50 rounded-lg text-xs text-white"
+                          className="w-full px-3 py-2 sc-input rounded-xl text-xs"
                         >
                           <option value="COMMUNITY_VERIFIED">VERIFIED (Confirmed Report)</option>
                           <option value="UNDER_REVIEW">UNDER REVIEW (Police / Team Inspecting)</option>
@@ -1532,7 +1743,7 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="text-xs font-semibold text-rose-200/80 block mb-1">
+                        <label className="text-xs font-semibold sc-text-2 block mb-1">
                           Official Action Taken (headline shown on Mobile App)
                         </label>
                         <input
@@ -1540,13 +1751,13 @@ export default function App() {
                           required
                           value={actionTakenText}
                           onChange={(e) => setActionTakenText(e.target.value)}
-                          placeholder="e.g. Patrol unit dispatched & broken streetlight repaired"
-                          className="w-full px-3 py-2 bg-[#130B0E] border border-rose-900/50 rounded-lg text-xs text-white"
+                          placeholder="e.g. Patrol unit dispatched &amp; broken streetlight repaired"
+                          className="w-full px-3 py-2 sc-input rounded-xl text-xs"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-semibold text-rose-200/80 block mb-1">
+                        <label className="text-xs font-semibold sc-text-2 block mb-1">
                           Detailed Resolution Notes (optional)
                         </label>
                         <textarea
@@ -1554,7 +1765,7 @@ export default function App() {
                           value={actionNotesText}
                           onChange={(e) => setActionNotesText(e.target.value)}
                           placeholder="Enter resolution summary or citizen instructions..."
-                          className="w-full px-3 py-2 bg-[#130B0E] border border-rose-900/50 rounded-lg text-xs text-white"
+                          className="w-full px-3 py-2 sc-input rounded-xl text-xs"
                         />
                       </div>
 
@@ -1562,14 +1773,14 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setActionModalReport(null)}
-                          className="px-4 py-2 bg-[#29171E] text-xs text-slate-300 rounded-lg"
+                          className="px-4 py-2 sc-btn-soft text-xs rounded-xl font-semibold"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={submittingReportAction}
-                          className="px-4 py-2 bg-gradient-to-r from-[#F46484] to-[#C81938] text-xs text-white rounded-lg font-semibold disabled:opacity-50"
+                          className="px-4 py-2 sc-marple-btn text-xs rounded-xl font-semibold disabled:opacity-50"
                         >
                           {submittingReportAction ? 'Saving Action...' : 'Publish Status & Action'}
                         </button>
@@ -1586,16 +1797,16 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Incident Hotspot Clusters</h2>
-                  <p className="text-xs text-slate-400">
+                  <h2 className="text-xl font-bold sc-text">Incident Hotspot Clusters</h2>
+                  <p className="text-xs sc-muted">
                     Manage overlapping incident hotspots and mark them Investigating or Resolved
                   </p>
                 </div>
                 <button
                   onClick={() => fetchTabData('clusters')}
-                  className="px-3 py-1.5 bg-[#29171E] rounded-lg text-xs hover:bg-[#381E28]"
+                  className="px-3.5 py-1.5 sc-btn-soft rounded-xl text-xs font-semibold"
                 >
-                  Refresh
+                  🔄 Refresh
                 </button>
               </div>
 
@@ -1603,24 +1814,24 @@ export default function App() {
                 {clusters.map((c) => {
                   const st = c.clusterStatus || c.status || 'ACTIVE';
                   return (
-                    <div key={c._id} className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-4 space-y-2">
+                    <div key={c._id} className="sc-card rounded-2xl p-5 space-y-2">
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-bold text-white uppercase">{c.title || c.category || 'Incident Cluster'}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">
+                        <span className="text-xs font-bold sc-text uppercase">{c.title || c.category || 'Incident Cluster'}</span>
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFE3B3]/70 text-[#9E1B3D] border border-[#FFB173]">
                           {st}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-400">
-                        Locality: <span className="text-slate-200">{c.locality?.name || c.localityCode || 'Area'}</span>
+                      <p className="text-xs sc-muted">
+                        Locality: <span className="sc-text font-medium">{c.locality?.name || c.localityCode || 'Area'}</span>
                       </p>
-                      <p className="text-xs text-slate-400">
-                        Report Count: <span className="text-slate-200 font-semibold">{c.reportCount || c.reports?.length || 1}</span>
+                      <p className="text-xs sc-muted">
+                        Report Count: <span className="sc-text font-bold">{c.reportCount || c.reports?.length || 1}</span>
                       </p>
-                      <div className="flex flex-wrap gap-2 pt-2 border-t border-rose-900/30">
+                      <div className="flex flex-wrap gap-2 pt-2.5 border-t border-[var(--sc-border)]">
                         {st !== 'INVESTIGATING' && st !== 'RESOLVED' && (
                           <button
                             onClick={() => handleClusterStatusUpdate(c._id, 'INVESTIGATING')}
-                            className="px-2.5 py-1 bg-amber-700 hover:bg-amber-600 text-white rounded text-[11px] font-semibold"
+                            className="px-3 py-1 bg-[#FFB173] hover:opacity-90 text-[#1A1115] rounded-lg text-[11px] font-bold"
                           >
                             Start Investigation
                           </button>
@@ -1628,7 +1839,7 @@ export default function App() {
                         {st !== 'RESOLVED' && (
                           <button
                             onClick={() => handleClusterStatusUpdate(c._id, 'RESOLVED')}
-                            className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-[11px] font-semibold"
+                            className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-semibold"
                           >
                             ✓ Mark Resolved
                           </button>
@@ -1638,7 +1849,7 @@ export default function App() {
                   );
                 })}
                 {clusters.length === 0 && (
-                  <div className="col-span-2 p-8 text-center bg-[#1E1217] border border-rose-900/40 rounded-xl text-slate-500 text-xs">
+                  <div className="col-span-2 p-8 text-center sc-card rounded-2xl sc-muted text-xs">
                     No active incident clusters detected.
                   </div>
                 )}
@@ -1651,8 +1862,8 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Users, Citizen Verification & Restrictions</h2>
-                  <p className="text-xs text-slate-400">
+                  <h2 className="text-xl font-bold sc-text">Users, Citizen Verification &amp; Restrictions</h2>
+                  <p className="text-xs sc-muted">
                     Approve verified citizens or restrict spam/abusive accounts
                   </p>
                 </div>
@@ -1660,7 +1871,7 @@ export default function App() {
                   <select
                     value={userVerificationFilter}
                     onChange={(e) => setUserVerificationFilter(e.target.value)}
-                    className="px-3 py-1.5 bg-[#1E1217] border border-rose-900/40 rounded-lg text-xs text-white"
+                    className="px-3 py-1.5 sc-input rounded-xl text-xs"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="UNVERIFIED">Unverified</option>
@@ -1672,78 +1883,78 @@ export default function App() {
                     placeholder="Search by name/email..."
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
-                    className="px-3 py-1.5 bg-[#1E1217] border border-rose-900/40 rounded-lg text-xs text-white"
+                    className="px-3 py-1.5 sc-input rounded-xl text-xs"
                   />
                   <button
                     onClick={() => fetchTabData('users')}
-                    className="px-3 py-1.5 bg-[#F46484] rounded-lg text-xs text-white font-semibold"
+                    className="px-3.5 py-1.5 sc-marple-btn rounded-xl text-xs font-semibold"
                   >
                     Search
                   </button>
                 </div>
               </div>
 
-              <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl overflow-x-auto">
+              <div className="sc-card rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#29171E] text-rose-200/70 uppercase text-[10px] border-b border-rose-900/40">
+                  <thead className="sc-thead uppercase text-[10px]">
                     <tr>
-                      <th className="p-3">User</th>
-                      <th className="p-3">Role</th>
-                      <th className="p-3">Verification</th>
-                      <th className="p-3">Messaging</th>
-                      <th className="p-3">Authority Actions</th>
+                      <th className="p-3.5">User</th>
+                      <th className="p-3.5">Role</th>
+                      <th className="p-3.5">Verification</th>
+                      <th className="p-3.5">Messaging</th>
+                      <th className="p-3.5">Authority Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-rose-900/30">
+                  <tbody className="divide-y divide-[var(--sc-border)]">
                     {usersList.map((u) => {
                       const isRestricted =
                         u.messagingRestrictedUntil && new Date(u.messagingRestrictedUntil) > new Date();
                       const isVerified = u.verificationStatus === 'VERIFIED';
 
                       return (
-                        <tr key={u._id} className="hover:bg-[#29171E]/50">
-                          <td className="p-3">
-                            <p className="font-semibold text-white">{u.fullName || u.name}</p>
-                            <p className="text-[10px] text-slate-400 font-mono">{u.email}</p>
+                        <tr key={u._id} className="sc-row-hover">
+                          <td className="p-3.5">
+                            <p className="font-bold sc-text">{u.fullName || u.name}</p>
+                            <p className="text-[10px] sc-muted font-mono">{u.email}</p>
                           </td>
-                          <td className="p-3">
-                            <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#29171E] text-slate-300">
+                          <td className="p-3.5">
+                            <span className="font-mono text-[10px] px-2.5 py-0.5 rounded-full sc-card-soft sc-text-2 font-semibold">
                               {u.role}
                             </span>
                           </td>
-                          <td className="p-3">
+                          <td className="p-3.5">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                                 isVerified
-                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                                  : 'bg-amber-950 text-amber-300 border border-amber-800'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-[#FFE3B3]/70 text-amber-900 border border-[#FFB173]'
                               }`}
                             >
                               {u.verificationStatus || 'UNVERIFIED'}
                             </span>
                           </td>
-                          <td className="p-3">
+                          <td className="p-3.5">
                             {isRestricted ? (
-                              <span className="px-2 py-0.5 rounded text-[10px] bg-red-950 text-red-400">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-[#CA2851] border border-[#FF6766]">
                                 Restricted until {new Date(u.messagingRestrictedUntil).toLocaleTimeString()}
                               </span>
                             ) : (
-                              <span className="text-emerald-400 text-[10px]">Active</span>
+                              <span className="text-emerald-700 font-semibold text-[10px]">Active</span>
                             )}
                           </td>
-                          <td className="p-3">
+                          <td className="p-3.5">
                             <div className="flex flex-wrap gap-1.5">
                               {isVerified ? (
                                 <button
                                   onClick={() => handleToggleUserVerification(u, 'UNVERIFIED')}
-                                  className="px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-[10px] text-slate-300"
+                                  className="px-2.5 py-1 sc-btn-soft rounded-lg text-[10px] font-semibold"
                                 >
                                   Revoke Verify
                                 </button>
                               ) : (
                                 <button
                                   onClick={() => handleToggleUserVerification(u, 'VERIFIED')}
-                                  className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 rounded text-[10px] text-white font-semibold"
+                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-[10px] text-white font-semibold"
                                 >
                                   ✓ Verify Citizen
                                 </button>
@@ -1752,14 +1963,14 @@ export default function App() {
                               {isRestricted ? (
                                 <button
                                   onClick={() => handleLiftRestriction(u)}
-                                  className="px-2.5 py-1 bg-blue-700 hover:bg-blue-600 rounded text-[10px] text-white"
+                                  className="px-2.5 py-1 sc-marple-btn rounded-lg text-[10px] font-semibold"
                                 >
                                   Lift Restriction
                                 </button>
                               ) : (
                                 <button
                                   onClick={() => setSelectedUserToRestrict(u)}
-                                  className="px-2.5 py-1 bg-amber-950/70 hover:bg-amber-900 border border-amber-800 rounded text-[10px] text-amber-200"
+                                  className="px-2.5 py-1 bg-[#FFE3B3]/75 hover:bg-[#FFB173]/60 border border-[#FFB173] rounded-lg text-[10px] text-[#9E1B3D] font-bold"
                                 >
                                   Restrict
                                 </button>
@@ -1771,7 +1982,7 @@ export default function App() {
                     })}
                     {usersList.length === 0 && (
                       <tr>
-                        <td colSpan="5" className="p-6 text-center text-slate-500">
+                        <td colSpan="5" className="p-6 text-center sc-muted">
                           No users match this query.
                         </td>
                       </tr>
@@ -1781,39 +1992,39 @@ export default function App() {
               </div>
 
               {selectedUserToRestrict && (
-                <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-                  <div className="bg-[#1E1217] border border-rose-900/50 rounded-xl p-6 max-w-sm w-full space-y-4">
-                    <h3 className="text-sm font-bold text-white">
+                <div className="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="sc-card rounded-2xl p-6 max-w-sm w-full space-y-4">
+                    <h3 className="text-sm font-bold sc-text">
                       Restrict Messaging for {selectedUserToRestrict.fullName || selectedUserToRestrict.name}
                     </h3>
                     <div>
-                      <label className="text-xs text-slate-400">Duration (Minutes)</label>
+                      <label className="text-xs sc-muted">Duration (Minutes)</label>
                       <input
                         type="number"
                         value={restrictMinutes}
                         onChange={(e) => setRestrictMinutes(Number(e.target.value))}
-                        className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                        className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-xs text-slate-400">Reason</label>
+                      <label className="text-xs sc-muted">Reason</label>
                       <input
                         type="text"
                         value={restrictReason}
                         onChange={(e) => setRestrictReason(e.target.value)}
-                        className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                        className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                       />
                     </div>
                     <div className="flex justify-end gap-2 pt-2">
                       <button
                         onClick={() => setSelectedUserToRestrict(null)}
-                        className="px-3 py-1.5 bg-[#29171E] text-xs text-slate-300 rounded"
+                        className="px-3.5 py-1.5 sc-btn-soft text-xs rounded-xl font-semibold"
                       >
                         Cancel
                       </button>
                       <button
                         onClick={handleRestrict}
-                        className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-xs text-white rounded font-medium"
+                        className="px-3.5 py-1.5 sc-marple-btn text-xs rounded-xl font-semibold"
                       >
                         Confirm Restriction
                       </button>
@@ -1828,35 +2039,32 @@ export default function App() {
           {activeTab === 'notices' && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-xl font-bold text-white">Official Safety Bulletins</h2>
-                <p className="text-xs text-slate-400">
+                <h2 className="text-xl font-bold sc-text">Official Safety Bulletins</h2>
+                <p className="text-xs sc-muted">
                   Publish public advisories directly to citizens&apos; Notification Bell and Safety Bulletins screen
                 </p>
               </div>
 
-              <form
-                onSubmit={handlePublishNotice}
-                className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-5 space-y-3"
-              >
+              <form onSubmit={handlePublishNotice} className="sc-card rounded-2xl p-5 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs text-rose-200/80 font-semibold block mb-1">Bulletin Title</label>
+                    <label className="text-xs sc-text-2 font-semibold block mb-1">Bulletin Title</label>
                     <input
                       type="text"
                       required
                       value={noticeForm.title}
                       onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
                       placeholder="e.g. Night Patrol Alert / Road Hazard Advisory"
-                      className="w-full px-3 py-2 bg-[#130B0E] border border-rose-900/50 rounded-lg text-xs text-white"
+                      className="w-full px-3.5 py-2 sc-input rounded-xl text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-rose-200/80 font-semibold block mb-1">Target Locality</label>
+                    <label className="text-xs sc-text-2 font-semibold block mb-1">Target Locality</label>
                     <select
                       required
                       value={noticeForm.locality}
                       onChange={(e) => setNoticeForm({ ...noticeForm, locality: e.target.value })}
-                      className="w-full px-3 py-2 bg-[#130B0E] border border-rose-900/50 rounded-lg text-xs text-white"
+                      className="w-full px-3.5 py-2 sc-input rounded-xl text-xs"
                     >
                       {localities.map((l) => (
                         <option key={l._id} value={l._id}>
@@ -1867,19 +2075,19 @@ export default function App() {
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs text-rose-200/80 font-semibold block mb-1">Advisory Message</label>
+                  <label className="text-xs sc-text-2 font-semibold block mb-1">Advisory Message</label>
                   <textarea
                     rows={3}
                     required
                     value={noticeForm.content}
                     onChange={(e) => setNoticeForm({ ...noticeForm, content: e.target.value })}
                     placeholder="Write official safety instructions for neighborhood residents..."
-                    className="w-full px-3 py-2 bg-[#130B0E] border border-rose-900/50 rounded-lg text-xs text-white"
+                    className="w-full px-3.5 py-2 sc-input rounded-xl text-xs"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-gradient-to-r from-[#F46484] to-[#C81938] text-white text-xs font-semibold rounded-lg"
+                  className="px-4 py-2 sc-marple-btn text-xs font-semibold rounded-xl"
                 >
                   📢 Publish Safety Bulletin
                 </button>
@@ -1887,21 +2095,21 @@ export default function App() {
 
               <div className="space-y-3">
                 {notices.map((n) => (
-                  <div key={n._id} className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-4">
+                  <div key={n._id} className="sc-card rounded-2xl p-4">
                     <div className="flex justify-between items-center">
-                      <h4 className="text-sm font-bold text-white">{n.title}</h4>
-                      <span className="text-[10px] text-rose-200/70">
+                      <h4 className="text-sm font-bold sc-text">{n.title}</h4>
+                      <span className="text-[10px] sc-muted">
                         {n.locality?.name || 'Ward'} • {new Date(n.createdAt).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 mt-1.5">{n.content}</p>
-                    <p className="text-[10px] text-[#F46484] mt-2">
+                    <p className="text-xs sc-text-2 mt-1.5">{n.content}</p>
+                    <p className="text-[10px] text-[#CA2851] font-semibold mt-2">
                       Issued by {n.author?.fullName || 'Authority'} ({n.author?.role || 'STAFF'})
                     </p>
                   </div>
                 ))}
                 {notices.length === 0 && (
-                  <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl p-6 text-center text-xs text-slate-500">
+                  <div className="sc-card rounded-2xl p-6 text-center text-xs sc-muted">
                     No active safety bulletins posted yet.
                   </div>
                 )}
@@ -1913,40 +2121,42 @@ export default function App() {
           {activeTab === 'chat_moderation' && (
             <div className="space-y-4">
               <div>
-                <h2 className="text-xl font-bold text-white">Chat Moderation</h2>
-                <p className="text-xs text-slate-400">Review reported messages and remove spam or abuse</p>
+                <h2 className="text-xl font-bold sc-text">Chat Moderation</h2>
+                <p className="text-xs sc-muted">Review reported messages and remove spam or abuse</p>
               </div>
 
-              <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl overflow-hidden">
+              <div className="sc-card rounded-2xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#29171E] text-rose-200/70 uppercase text-[10px] border-b border-rose-900/40">
+                  <thead className="sc-thead uppercase text-[10px]">
                     <tr>
-                      <th className="p-3">Sender</th>
-                      <th className="p-3">Content</th>
-                      <th className="p-3">Spam Score</th>
-                      <th className="p-3">Actions</th>
+                      <th className="p-3.5">Sender</th>
+                      <th className="p-3.5">Content</th>
+                      <th className="p-3.5">Spam Score</th>
+                      <th className="p-3.5">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-rose-900/30">
+                  <tbody className="divide-y divide-[var(--sc-border)]">
                     {reportedMessages.map((m) => (
-                      <tr key={m._id} className="hover:bg-[#29171E]/50">
-                        <td className="p-3">
-                          <p className="font-semibold text-white">{m.sender?.fullName || m.senderName || 'Citizen'}</p>
+                      <tr key={m._id} className="sc-row-hover">
+                        <td className="p-3.5">
+                          <p className="font-bold sc-text">{m.sender?.fullName || m.senderName || 'Citizen'}</p>
                         </td>
-                        <td className="p-3 text-slate-300 max-w-sm">{m.text || m.content}</td>
-                        <td className="p-3">
+                        <td className="p-3.5 sc-text-2 max-w-sm">{m.text || m.content}</td>
+                        <td className="p-3.5">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              (m.spamScore || 0) > 0.7 ? 'bg-red-950 text-red-400' : 'bg-amber-950 text-amber-400'
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              (m.spamScore || 0) > 0.7
+                                ? 'bg-rose-50 text-[#CA2851] border border-[#FF6766]'
+                                : 'bg-[#FFE3B3]/70 text-amber-900 border border-[#FFB173]'
                             }`}
                           >
                             {m.spamScore ? (m.spamScore * 100).toFixed(0) + '%' : 'Flagged'}
                           </span>
                         </td>
-                        <td className="p-3">
+                        <td className="p-3.5">
                           <button
                             onClick={() => handleDeleteMessage(m._id)}
-                            className="px-2.5 py-1 bg-red-950 hover:bg-red-900 border border-red-800 rounded text-[10px] text-red-300 font-semibold"
+                            className="px-2.5 py-1 bg-[#CA2851] hover:opacity-90 rounded-lg text-[10px] text-white font-semibold"
                           >
                             Remove Message
                           </button>
@@ -1955,7 +2165,7 @@ export default function App() {
                     ))}
                     {reportedMessages.length === 0 && (
                       <tr>
-                        <td colSpan="4" className="p-6 text-center text-slate-500">
+                        <td colSpan="4" className="p-6 text-center sc-muted">
                           No reported or flagged chat messages.
                         </td>
                       </tr>
@@ -1971,53 +2181,53 @@ export default function App() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Police Station Directory</h2>
-                  <p className="text-xs text-slate-400">
+                  <h2 className="text-xl font-bold sc-text">Police Station Directory</h2>
+                  <p className="text-xs sc-muted">
                     Verified police station pins plotted on the command map
                   </p>
                 </div>
                 <button
                   onClick={() => setShowAddStationModal(true)}
-                  className="px-3 py-1.5 bg-[#F46484] hover:opacity-90 text-white rounded-lg text-xs font-semibold"
+                  className="px-3.5 py-1.5 sc-marple-btn rounded-xl text-xs font-semibold"
                 >
                   + Add Police Station
                 </button>
               </div>
 
-              <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl overflow-x-auto">
+              <div className="sc-card rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#29171E] text-rose-200/70 uppercase text-[10px] border-b border-rose-900/40">
+                  <thead className="sc-thead uppercase text-[10px]">
                     <tr>
-                      <th className="p-3">Station Name</th>
-                      <th className="p-3">City / Code</th>
-                      <th className="p-3">Address</th>
-                      <th className="p-3">Phone</th>
-                      <th className="p-3">Status</th>
-                      <th className="p-3">Actions</th>
+                      <th className="p-3.5">Station Name</th>
+                      <th className="p-3.5">City / Code</th>
+                      <th className="p-3.5">Address</th>
+                      <th className="p-3.5">Phone</th>
+                      <th className="p-3.5">Status</th>
+                      <th className="p-3.5">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-rose-900/30">
+                  <tbody className="divide-y divide-[var(--sc-border)]">
                     {stations.map((st) => (
-                      <tr key={st._id || st.stationId} className="hover:bg-[#29171E]/50">
-                        <td className="p-3 font-semibold text-white">{st.name}</td>
-                        <td className="p-3 text-slate-400">{st.localityCode} • {st.city}</td>
-                        <td className="p-3 text-slate-300 max-w-xs truncate">{st.address}</td>
-                        <td className="p-3 font-mono text-blue-400">{st.phone}</td>
-                        <td className="p-3">
+                      <tr key={st._id || st.stationId} className="sc-row-hover">
+                        <td className="p-3.5 font-bold sc-text">{st.name}</td>
+                        <td className="p-3.5 sc-muted">{st.localityCode} • {st.city}</td>
+                        <td className="p-3.5 sc-text-2 max-w-xs truncate">{st.address}</td>
+                        <td className="p-3.5 font-mono text-[#CA2851] font-semibold">{st.phone}</td>
+                        <td className="p-3.5">
                           {st.isFlaggedOutdated ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-400 border border-amber-800">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFE3B3]/75 text-amber-900 border border-[#FFB173]">
                               Flagged Outdated
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Verified
                             </span>
                           )}
                         </td>
-                        <td className="p-3">
+                        <td className="p-3.5">
                           <button
                             onClick={() => setFlagModalStation(st)}
-                            className="px-2 py-1 bg-[#29171E] hover:bg-[#381E28] rounded text-[10px] text-slate-200"
+                            className="px-2.5 py-1 sc-btn-soft rounded-lg text-[10px] font-semibold"
                           >
                             {st.isFlaggedOutdated ? 'Unflag' : 'Flag Outdated'}
                           </button>
@@ -2029,31 +2239,31 @@ export default function App() {
               </div>
 
               {flagModalStation && (
-                <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-                  <div className="bg-[#1E1217] border border-rose-900/50 rounded-xl p-6 max-w-sm w-full space-y-4">
-                    <h3 className="text-sm font-bold text-white">
+                <div className="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="sc-card rounded-2xl p-6 max-w-sm w-full space-y-4">
+                    <h3 className="text-sm font-bold sc-text">
                       {flagModalStation.isFlaggedOutdated ? 'Clear Outdated Flag' : 'Flag Station Outdated'}
                     </h3>
-                    <p className="text-xs text-slate-400">{flagModalStation.name}</p>
+                    <p className="text-xs sc-muted">{flagModalStation.name}</p>
                     <div>
-                      <label className="text-xs text-slate-400">Reason</label>
+                      <label className="text-xs sc-muted">Reason</label>
                       <input
                         type="text"
                         value={flagReason}
                         onChange={(e) => setFlagReason(e.target.value)}
-                        className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                        className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                       />
                     </div>
                     <div className="flex justify-end gap-2 pt-2">
                       <button
                         onClick={() => setFlagModalStation(null)}
-                        className="px-3 py-1.5 bg-[#29171E] text-xs text-slate-300 rounded"
+                        className="px-3.5 py-1.5 sc-btn-soft text-xs rounded-xl font-semibold"
                       >
                         Cancel
                       </button>
                       <button
                         onClick={handleFlagStation}
-                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-xs text-white rounded font-medium"
+                        className="px-3.5 py-1.5 bg-[#FFB173] hover:opacity-90 text-xs text-[#1A1115] rounded-xl font-bold"
                       >
                         Confirm
                       </button>
@@ -2063,87 +2273,87 @@ export default function App() {
               )}
 
               {showAddStationModal && (
-                <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-                  <div className="bg-[#1E1217] border border-rose-900/50 rounded-xl p-6 max-w-md w-full space-y-4">
-                    <h3 className="text-sm font-bold text-white">Add Police Station</h3>
+                <div className="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="sc-card rounded-2xl p-6 max-w-md w-full space-y-4">
+                    <h3 className="text-sm font-bold sc-text">Add Police Station</h3>
                     <form onSubmit={handleCreateStation} className="space-y-3">
                       <div>
-                        <label className="text-xs text-slate-400">Station Name</label>
+                        <label className="text-xs sc-muted">Station Name</label>
                         <input
                           type="text"
                           required
                           value={newStation.name}
                           onChange={(e) => setNewStation({ ...newStation, name: e.target.value })}
-                          className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                          className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-xs text-slate-400">City</label>
+                          <label className="text-xs sc-muted">City</label>
                           <input
                             type="text"
                             required
                             value={newStation.city}
                             onChange={(e) => setNewStation({ ...newStation, city: e.target.value })}
-                            className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                            className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-slate-400">Phone</label>
+                          <label className="text-xs sc-muted">Phone</label>
                           <input
                             type="text"
                             required
                             value={newStation.phone}
                             onChange={(e) => setNewStation({ ...newStation, phone: e.target.value })}
-                            className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                            className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                           />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-xs text-slate-400">Latitude</label>
+                          <label className="text-xs sc-muted">Latitude</label>
                           <input
                             type="number"
                             step="any"
                             required
                             value={newStation.latitude}
                             onChange={(e) => setNewStation({ ...newStation, latitude: parseFloat(e.target.value) })}
-                            className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                            className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-slate-400">Longitude</label>
+                          <label className="text-xs sc-muted">Longitude</label>
                           <input
                             type="number"
                             step="any"
                             required
                             value={newStation.longitude}
                             onChange={(e) => setNewStation({ ...newStation, longitude: parseFloat(e.target.value) })}
-                            className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                            className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="text-xs text-slate-400">Address</label>
+                        <label className="text-xs sc-muted">Address</label>
                         <input
                           type="text"
                           required
                           value={newStation.address}
                           onChange={(e) => setNewStation({ ...newStation, address: e.target.value })}
-                          className="w-full mt-1 px-3 py-1.5 bg-[#130B0E] border border-rose-900/50 rounded text-xs text-white"
+                          className="w-full mt-1 px-3 py-2 sc-input rounded-xl text-xs"
                         />
                       </div>
                       <div className="flex justify-end gap-2 pt-2">
                         <button
                           type="button"
                           onClick={() => setShowAddStationModal(false)}
-                          className="px-3 py-1.5 bg-[#29171E] text-xs text-slate-300 rounded"
+                          className="px-3.5 py-1.5 sc-btn-soft text-xs rounded-xl font-semibold"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="px-3 py-1.5 bg-[#F46484] text-xs text-white rounded font-medium"
+                          className="px-4 py-1.5 sc-marple-btn text-xs rounded-xl font-semibold"
                         >
                           Save Station
                         </button>
@@ -2159,34 +2369,34 @@ export default function App() {
           {activeTab === 'audit_logs' && (
             <div className="space-y-4">
               <div>
-                <h2 className="text-xl font-bold text-white">Administrative Audit Trail</h2>
-                <p className="text-xs text-slate-400">Recorded SOS dispatches, report resolutions, and moderation actions</p>
+                <h2 className="text-xl font-bold sc-text">Administrative Audit Trail</h2>
+                <p className="text-xs sc-muted">Recorded SOS dispatches, report resolutions, and moderation actions</p>
               </div>
 
-              <div className="bg-[#1E1217] border border-rose-900/40 rounded-xl overflow-hidden">
+              <div className="sc-card rounded-2xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#29171E] text-rose-200/70 uppercase text-[10px] border-b border-rose-900/40">
+                  <thead className="sc-thead uppercase text-[10px]">
                     <tr>
-                      <th className="p-3">Timestamp</th>
-                      <th className="p-3">Action</th>
-                      <th className="p-3">Actor</th>
-                      <th className="p-3">Details</th>
+                      <th className="p-3.5">Timestamp</th>
+                      <th className="p-3.5">Action</th>
+                      <th className="p-3.5">Actor</th>
+                      <th className="p-3.5">Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-rose-900/30 font-mono text-[11px]">
+                  <tbody className="divide-y divide-[var(--sc-border)] font-mono text-[11px]">
                     {auditLogs.map((log) => (
-                      <tr key={log._id} className="hover:bg-[#29171E]/50">
-                        <td className="p-3 text-slate-400">{new Date(log.timestamp || log.createdAt).toLocaleString()}</td>
-                        <td className="p-3 text-[#F46484] font-bold">{log.action}</td>
-                        <td className="p-3 text-slate-300">
+                      <tr key={log._id} className="sc-row-hover">
+                        <td className="p-3.5 sc-muted">{new Date(log.timestamp || log.createdAt).toLocaleString()}</td>
+                        <td className="p-3.5 text-[#CA2851] font-bold">{log.action}</td>
+                        <td className="p-3.5 sc-text-2">
                           {log.actor?.email || log.performedByEmail || 'System'}
                         </td>
-                        <td className="p-3 text-slate-200 font-sans">{formatAuditSummary(log)}</td>
+                        <td className="p-3.5 sc-text font-sans">{formatAuditSummary(log)}</td>
                       </tr>
                     ))}
                     {auditLogs.length === 0 && (
                       <tr>
-                        <td colSpan="4" className="p-6 text-center text-slate-500 font-sans">
+                        <td colSpan="4" className="p-6 text-center sc-muted font-sans">
                           No audit logs recorded yet.
                         </td>
                       </tr>
