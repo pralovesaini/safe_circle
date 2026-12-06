@@ -408,7 +408,12 @@ export const DirectChatScreen = ({ navigation, route }) => {
         style={[
           styles.messageRow,
           isMe ? styles.selfRow : styles.peerRow,
-          { flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start', marginTop: isSamePrev ? 2 : 10, marginBottom: 1 }
+          {
+            flexDirection: 'column',
+            alignItems: isMe ? 'flex-end' : 'flex-start',
+            marginTop: hasEdits ? 10 : isSamePrev ? 2 : 10,
+            marginBottom: 2
+          }
         ]}
       >
         {hasEdits && (
@@ -440,7 +445,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
           </View>
         ))}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '88%' }}>
           {isMe && (
             <TouchableOpacity
               onPress={() => setSelectedMsg(item)}
@@ -452,12 +457,12 @@ export const DirectChatScreen = ({ navigation, route }) => {
           )}
 
           {isMe ? (
-            <TouchableOpacity activeOpacity={0.9} onLongPress={() => setSelectedMsg(item)}>
+            <TouchableOpacity activeOpacity={0.9} onLongPress={() => setSelectedMsg(item)} style={{ maxWidth: '90%' }}>
               <LinearGradient
                 colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={[styles.bubble, bubbleRadiusStyle]}
+                style={[styles.bubble, { maxWidth: '100%' }, bubbleRadiusStyle]}
               >
                 {bubbleInner}
               </LinearGradient>
