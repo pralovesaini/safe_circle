@@ -40,7 +40,28 @@ const directMessageSchema = new mongoose.Schema(
     readAt: {
       type: Date,
       default: null
-    }
+    },
+    isEdited: {
+      type: Boolean,
+      default: false
+    },
+    editedAt: {
+      type: Date,
+      default: null
+    },
+    editHistory: [
+      {
+        text: {
+          type: String,
+          required: true,
+          trim: true
+        },
+        editedAt: {
+          type: Date,
+          default: Date.now
+        }
+      }
+    ]
   },
   {
     timestamps: true,

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -32,6 +32,11 @@ export const GlobalNotificationBridge = () => {
     (state) => state.locality.selectedLocality?._id || state.locality.currentLocality?._id || state.auth.user?.locality?._id || state.auth.user?.locality
   );
   const liveBanner = useSelector((state) => state.notifications.liveBanner);
+  const activeDirectChatPeerId = useSelector((state) => state.chat.activeDirectChatPeerId);
+  const activePeerRef = useRef(activeDirectChatPeerId);
+  useEffect(() => {
+    activePeerRef.current = activeDirectChatPeerId;
+  }, [activeDirectChatPeerId]);
 
   const navigateFromPayload = (notif) => {
     const type = notif?.type;
@@ -77,6 +82,15 @@ export const GlobalNotificationBridge = () => {
 
     const unsubNotif = chatSocket.on('new_notification', (payload) => {
       if (payload?.actor && String(payload.actor) === String(user._id)) return;
+      // Suppress notification banner/tray when both users are actively inside this 1-to-1 chat
+      if (
+        payload?.type === 'MESSAGE' &&
+        !payload?.data?.isChatRequest &&
+        activePeerRef.current &&
+        String(payload?.data?.senderId) === String(activePeerRef.current)
+      ) {
+        return;
+      }
       dispatch(receiveRealtimeNotification(payload));
       notificationService.showLocalNotification({
         title: payload.title,
@@ -90,6 +104,13 @@ export const GlobalNotificationBridge = () => {
       if (payload.type === 'MESSAGE') {
         dispatch(fetchDirectConversations());
       }
+    });
+
+    const unsubReqRx = chatSocket.on('chat_request_received', () => {
+      dispatch(fetchDirectConversations());
+    });
+    const unsubReqUpd = chatSocket.on('chat_request_updated', () => {
+      dispatch(fetchDirectConversations());
     });
 
     const unsubDirectMsg = chatSocket.on('receive_direct_message', (msg) => {
@@ -130,6 +151,8 @@ export const GlobalNotificationBridge = () => {
       unsubDirectMsg();
       unsubDirectSent();
       unsubDirectRead();
+      unsubReqRx();
+      unsubReqUpd();
       unsubReport();
       clearInterval(poll);
       if (responseSub) responseSub.remove();

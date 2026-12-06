@@ -1,7 +1,7 @@
 import { ChatMessage, Locality, User } from '../models/index.js';
 import { validateOutgoingMessage } from '../services/antiSpam.service.js';
 import { chatSpamService } from '../ai/services/chatSpam.service.js';
-import { getIO, getOnlineUserIds } from '../services/socket.service.js';
+import { getIO, getOnlineUserIds, isUserActivelyInChatWith } from '../services/socket.service.js';
 import { USER_ROLES } from '../constants/roles.js';
 
 /**
@@ -318,16 +318,19 @@ const getConversationId = (userIdA, userIdB) => {
  */
 export const getDirectConversations = async (req, res, next) => {
   try {
-    const { DirectMessage } = await import('../models/index.js');
+    const { DirectMessage, ChatRequest } = await import('../models/index.js');
     const userId = req.user._id;
 
     // Find all messages involving this user
-    const messages = await DirectMessage.find({
-      $or: [{ sender: userId }, { recipient: userId }]
-    })
-      .sort({ createdAt: -1 })
-      .populate('sender', 'fullName role verificationStatus')
-      .populate('recipient', 'fullName role verificationStatus');
+    const [messages, incomingRequestsCount] = await Promise.all([
+      DirectMessage.find({
+        $or: [{ sender: userId }, { recipient: userId }]
+      })
+        .sort({ createdAt: -1 })
+        .populate('sender', 'fullName role verificationStatus')
+        .populate('recipient', 'fullName role verificationStatus'),
+      ChatRequest.countDocuments({ recipient: userId, status: 'PENDING' })
+    ]);
 
     const conversationMap = new Map();
 
@@ -372,7 +375,8 @@ export const getDirectConversations = async (req, res, next) => {
         conversations,
         total: conversations.length,
         unreadUsersCount,
-        totalUnreadMessages
+        totalUnreadMessages,
+        incomingRequestsCount
       }
     });
   } catch (error) {
@@ -386,7 +390,7 @@ export const getDirectConversations = async (req, res, next) => {
  */
 export const getDirectMessages = async (req, res, next) => {
   try {
-    const { DirectMessage, User } = await import('../models/index.js');
+    const { DirectMessage, ChatRequest, User } = await import('../models/index.js');
     const userId = req.user._id;
     const { recipientId } = req.params;
     const { limit = 50, before } = req.query;
@@ -408,11 +412,18 @@ export const getDirectMessages = async (req, res, next) => {
       query.createdAt = { $lt: new Date(before) };
     }
 
-    const messages = await DirectMessage.find(query)
-      .sort({ createdAt: -1 })
-      .limit(Math.min(parseInt(limit, 10) || 50, 100))
-      .populate('sender', 'fullName role verificationStatus')
-      .populate('recipient', 'fullName role verificationStatus');
+    const [messages, chatRequest] = await Promise.all([
+      DirectMessage.find(query)
+        .sort({ createdAt: -1 })
+        .limit(Math.min(parseInt(limit, 10) || 50, 100))
+        .populate('sender', 'fullName role verificationStatus')
+        .populate('recipient', 'fullName role verificationStatus'),
+      ChatRequest.findOne({ conversationId: convId })
+        .populate('requester', 'fullName role verificationStatus')
+        .populate('recipient', 'fullName role verificationStatus')
+    ]);
+
+    const canMessage = chatRequest ? chatRequest.status === 'ACCEPTED' : messages.length > 0;
 
     // Auto mark received unread messages as READ
     await DirectMessage.updateMany(
@@ -446,7 +457,9 @@ export const getDirectMessages = async (req, res, next) => {
         recipient,
         conversationId: convId,
         messages: messages.reverse(),
-        count: messages.length
+        count: messages.length,
+        chatRequest: chatRequest || null,
+        canMessage
       }
     });
   } catch (error) {
@@ -460,7 +473,7 @@ export const getDirectMessages = async (req, res, next) => {
  */
 export const sendDirectMessage = async (req, res, next) => {
   try {
-    const { DirectMessage, User } = await import('../models/index.js');
+    const { DirectMessage, ChatRequest, User } = await import('../models/index.js');
     const sender = req.user;
     const { recipientId } = req.params;
     const { text, attachments = [] } = req.body;
@@ -503,6 +516,15 @@ export const sendDirectMessage = async (req, res, next) => {
 
     const convId = getConversationId(sender._id, recipientId);
 
+    const chatRequest = await ChatRequest.findOne({ conversationId: convId });
+    const hasLegacyMsgs = !chatRequest ? await DirectMessage.exists({ conversationId: convId }) : false;
+    if (chatRequest?.status !== 'ACCEPTED' && !hasLegacyMsgs) {
+      return res.status(403).json({
+        success: false,
+        message: 'Chat request must be accepted before sending messages.'
+      });
+    }
+
     const message = await DirectMessage.create({
       conversationId: convId,
       sender: sender._id,
@@ -523,23 +545,26 @@ export const sendDirectMessage = async (req, res, next) => {
       io.to(`user:${sender._id}`).emit('direct_message_sent', populated);
     }
 
-    try {
-      const { notificationService } = await import('../services/notification.service.js');
-      notificationService.createAndEmit({
-        recipient: recipientId,
-        actor: sender._id,
-        type: 'MESSAGE',
-        priority: 'NORMAL',
-        title: `New message from ${sender.fullName || 'Neighbor'}`,
-        body: text.trim().slice(0, 140),
-        data: {
-          senderId: String(sender._id),
-          senderName: sender.fullName,
-          senderRole: sender.role,
-          senderVerification: sender.verificationStatus
-        }
-      });
-    } catch (e) {}
+    // Only emit notification if recipient is NOT actively inside this 1-to-1 chat
+    if (!isUserActivelyInChatWith(recipientId, sender._id)) {
+      try {
+        const { notificationService } = await import('../services/notification.service.js');
+        notificationService.createAndEmit({
+          recipient: recipientId,
+          actor: sender._id,
+          type: 'MESSAGE',
+          priority: 'NORMAL',
+          title: `New message from ${sender.fullName || 'Neighbor'}`,
+          body: text.trim().slice(0, 140),
+          data: {
+            senderId: String(sender._id),
+            senderName: sender.fullName,
+            senderRole: sender.role,
+            senderVerification: sender.verificationStatus
+          }
+        });
+      } catch (e) {}
+    }
 
     res.status(201).json({
       success: true,
@@ -590,6 +615,345 @@ export const markDirectMessagesRead = async (req, res, next) => {
       success: true,
       message: 'Messages marked as read.',
       data: { modifiedCount: result.modifiedCount }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PATCH /api/chat/messages/:messageId/edit
+ * Edit a direct message within 24 hours and preserve edit history
+ */
+export const editDirectMessage = async (req, res, next) => {
+  try {
+    const { DirectMessage } = await import('../models/index.js');
+    const userId = req.user._id;
+    const { messageId } = req.params;
+    const trimmed = (req.body?.text || '').trim();
+
+    if (!trimmed) {
+      return res.status(400).json({
+        success: false,
+        message: 'Updated message text is required.'
+      });
+    }
+    if (trimmed.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Message cannot exceed 1000 characters.'
+      });
+    }
+
+    const msg = await DirectMessage.findById(messageId);
+    if (!msg) {
+      return res.status(404).json({
+        success: false,
+        message: 'Message not found.'
+      });
+    }
+
+    if (String(msg.sender) !== String(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the message sender can edit this message.'
+      });
+    }
+
+    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+    if (Date.now() - new Date(msg.createdAt).getTime() > TWENTY_FOUR_HOURS_MS) {
+      return res.status(403).json({
+        success: false,
+        message: 'Messages can only be edited within 24 hours of sending.'
+      });
+    }
+
+    if (msg.text !== trimmed) {
+      msg.editHistory.push({ text: msg.text, editedAt: new Date() });
+      msg.text = trimmed;
+      msg.isEdited = true;
+      msg.editedAt = new Date();
+      await msg.save();
+    }
+
+    const populated = await DirectMessage.findById(msg._id)
+      .populate('sender', 'fullName role verificationStatus')
+      .populate('recipient', 'fullName role verificationStatus');
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${msg.recipient}`).emit('direct_message_edited', populated);
+      io.to(`user:${msg.sender}`).emit('direct_message_edited', populated);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Message updated successfully.',
+      data: { message: populated }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/chat/requests
+ * Retrieve incoming and outgoing chat requests for the authenticated user
+ */
+export const getChatRequests = async (req, res, next) => {
+  try {
+    const { ChatRequest } = await import('../models/index.js');
+    const userId = req.user._id;
+
+    const [incoming, outgoing] = await Promise.all([
+      ChatRequest.find({ recipient: userId, status: 'PENDING' })
+        .sort({ createdAt: -1 })
+        .populate('requester', 'fullName role verificationStatus')
+        .populate('recipient', 'fullName role verificationStatus'),
+      ChatRequest.find({ requester: userId, status: 'PENDING' })
+        .sort({ createdAt: -1 })
+        .populate('requester', 'fullName role verificationStatus')
+        .populate('recipient', 'fullName role verificationStatus')
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        incoming,
+        outgoing,
+        incomingCount: incoming.length
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/chat/requests/:recipientId
+ * Send a chat permission request before direct messaging
+ */
+export const sendChatRequest = async (req, res, next) => {
+  try {
+    const { ChatRequest, User } = await import('../models/index.js');
+    const requester = req.user;
+    const { recipientId } = req.params;
+    const introMessage = (req.body?.introMessage || req.body?.text || '').trim().slice(0, 500);
+
+    if (String(requester._id) === String(recipientId)) {
+      return res.status(400).json({ success: false, message: 'Cannot send a chat request to yourself.' });
+    }
+
+    const recipient = await User.findById(recipientId);
+    if (!recipient || !recipient.isActive) {
+      return res.status(404).json({ success: false, message: 'Recipient user not found.' });
+    }
+
+    if (recipient.blockedUsers?.includes(requester._id) || requester.blockedUsers?.includes(recipientId)) {
+      return res.status(403).json({ success: false, message: 'Unable to request chat due to user block.' });
+    }
+
+    const convId = getConversationId(requester._id, recipientId);
+    let chatRequest = await ChatRequest.findOne({ conversationId: convId });
+
+    if (chatRequest) {
+      if (chatRequest.status === 'ACCEPTED') {
+        const pop = await ChatRequest.findById(chatRequest._id)
+          .populate('requester', 'fullName role verificationStatus')
+          .populate('recipient', 'fullName role verificationStatus');
+        return res.status(200).json({ success: true, data: { chatRequest: pop } });
+      }
+      if (chatRequest.status === 'PENDING') {
+        // If opposite party had already requested me, auto-accept!
+        if (String(chatRequest.recipient) === String(requester._id)) {
+          chatRequest.status = 'ACCEPTED';
+          chatRequest.respondedAt = new Date();
+          await chatRequest.save();
+          const pop = await ChatRequest.findById(chatRequest._id)
+            .populate('requester', 'fullName role verificationStatus')
+            .populate('recipient', 'fullName role verificationStatus');
+          const io = getIO();
+          if (io) {
+            io.to(`user:${chatRequest.requester}`).emit('chat_request_updated', pop);
+            io.to(`user:${chatRequest.recipient}`).emit('chat_request_updated', pop);
+          }
+          return res.status(200).json({ success: true, data: { chatRequest: pop } });
+        }
+        const pop = await ChatRequest.findById(chatRequest._id)
+          .populate('requester', 'fullName role verificationStatus')
+          .populate('recipient', 'fullName role verificationStatus');
+        return res.status(200).json({ success: true, data: { chatRequest: pop } });
+      }
+      if (chatRequest.status === 'REJECTED') {
+        return res.status(403).json({
+          success: false,
+          message: 'This user declined your previous chat request.'
+        });
+      }
+    }
+
+    chatRequest = await ChatRequest.create({
+      conversationId: convId,
+      requester: requester._id,
+      recipient: recipientId,
+      status: 'PENDING',
+      introMessage
+    });
+
+    const populated = await ChatRequest.findById(chatRequest._id)
+      .populate('requester', 'fullName role verificationStatus')
+      .populate('recipient', 'fullName role verificationStatus');
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${recipientId}`).emit('chat_request_received', populated);
+      io.to(`user:${requester._id}`).emit('chat_request_updated', populated);
+    }
+
+    if (!isUserActivelyInChatWith(recipientId, requester._id)) {
+      try {
+        const { notificationService } = await import('../services/notification.service.js');
+        notificationService.createAndEmit({
+          recipient: recipientId,
+          actor: requester._id,
+          type: 'MESSAGE',
+          priority: 'NORMAL',
+          title: `Chat Request from ${requester.fullName || 'Neighbor'}`,
+          body: introMessage || 'Wants to message you on SafeCircle. Tap to Accept or Decline.',
+          data: {
+            senderId: String(requester._id),
+            senderName: requester.fullName,
+            senderRole: requester.role,
+            senderVerification: requester.verificationStatus,
+            isChatRequest: true
+          }
+        });
+      } catch (e) {}
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Chat request sent.',
+      data: { chatRequest: populated }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PATCH /api/chat/requests/:peerId/accept
+ */
+export const acceptChatRequest = async (req, res, next) => {
+  try {
+    const { ChatRequest, DirectMessage } = await import('../models/index.js');
+    const userId = req.user._id;
+    const { peerId } = req.params;
+    const convId = getConversationId(userId, peerId);
+
+    const chatRequest = await ChatRequest.findOne({ conversationId: convId });
+    if (!chatRequest) {
+      return res.status(404).json({ success: false, message: 'Chat request not found.' });
+    }
+    if (String(chatRequest.recipient) !== String(userId)) {
+      return res.status(403).json({ success: false, message: 'Only the recipient can accept this chat request.' });
+    }
+
+    chatRequest.status = 'ACCEPTED';
+    chatRequest.respondedAt = new Date();
+    await chatRequest.save();
+
+    // Carry intro message cleanly into chat history on accept if provided and no DMs yet
+    if (chatRequest.introMessage) {
+      const exists = await DirectMessage.exists({ conversationId: convId });
+      if (!exists) {
+        await DirectMessage.create({
+          conversationId: convId,
+          sender: chatRequest.requester,
+          recipient: chatRequest.recipient,
+          text: chatRequest.introMessage,
+          status: 'READ',
+          readAt: new Date()
+        });
+      }
+    }
+
+    const populated = await ChatRequest.findById(chatRequest._id)
+      .populate('requester', 'fullName role verificationStatus')
+      .populate('recipient', 'fullName role verificationStatus');
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${chatRequest.requester}`).emit('chat_request_updated', populated);
+      io.to(`user:${chatRequest.recipient}`).emit('chat_request_updated', populated);
+    }
+
+    if (!isUserActivelyInChatWith(chatRequest.requester, userId)) {
+      try {
+        const { notificationService } = await import('../services/notification.service.js');
+        notificationService.createAndEmit({
+          recipient: chatRequest.requester,
+          actor: userId,
+          type: 'MESSAGE',
+          priority: 'NORMAL',
+          title: `${req.user.fullName || 'Neighbor'} accepted your chat request`,
+          body: 'You can now message directly on SafeCircle.',
+          data: {
+            senderId: String(userId),
+            senderName: req.user.fullName,
+            senderRole: req.user.role,
+            senderVerification: req.user.verificationStatus
+          }
+        });
+      } catch (e) {}
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Chat request accepted.',
+      data: { chatRequest: populated }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PATCH /api/chat/requests/:peerId/reject
+ */
+export const rejectChatRequest = async (req, res, next) => {
+  try {
+    const { ChatRequest } = await import('../models/index.js');
+    const userId = req.user._id;
+    const { peerId } = req.params;
+    const convId = getConversationId(userId, peerId);
+
+    const chatRequest = await ChatRequest.findOne({ conversationId: convId });
+    if (!chatRequest) {
+      return res.status(404).json({ success: false, message: 'Chat request not found.' });
+    }
+    if (String(chatRequest.recipient) !== String(userId)) {
+      return res.status(403).json({ success: false, message: 'Only the recipient can decline this chat request.' });
+    }
+
+    chatRequest.status = 'REJECTED';
+    chatRequest.respondedAt = new Date();
+    await chatRequest.save();
+
+    const populated = await ChatRequest.findById(chatRequest._id)
+      .populate('requester', 'fullName role verificationStatus')
+      .populate('recipient', 'fullName role verificationStatus');
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${chatRequest.requester}`).emit('chat_request_updated', populated);
+      io.to(`user:${chatRequest.recipient}`).emit('chat_request_updated', populated);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Chat request declined.',
+      data: { chatRequest: populated }
     });
   } catch (error) {
     next(error);

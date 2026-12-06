@@ -7,6 +7,7 @@ class ChatSocketService {
   constructor() {
     this.socket = null;
     this.currentLocalityId = null;
+    this.activeDirectChatPeerId = null;
     this.listeners = new Map(); // event -> Set of callbacks
   }
 
@@ -36,6 +37,9 @@ class ChatSocketService {
       if (this.currentLocalityId) {
         this.joinGroup(this.currentLocalityId);
       }
+      if (this.activeDirectChatPeerId) {
+        this.socket.emit('set_active_direct_chat', { peerId: this.activeDirectChatPeerId });
+      }
     });
 
     this.socket.on('connect_error', (err) => {
@@ -55,8 +59,11 @@ class ChatSocketService {
       'locality_presence',
       'receive_direct_message',
       'direct_message_sent',
+      'direct_message_edited',
       'direct_typing',
       'direct_messages_read',
+      'chat_request_received',
+      'chat_request_updated',
       'sos_emergency_broadcast',
       'sos_created',
       'sos_staff_created',
@@ -196,6 +203,28 @@ class ChatSocketService {
     });
   }
 
+  setActiveDirectChat(peerId) {
+    this.activeDirectChatPeerId = peerId ? String(peerId) : null;
+    if (this.socket && this.socket.connected) {
+      this.socket.emit('set_active_direct_chat', { peerId: this.activeDirectChatPeerId });
+    }
+  }
+
+  editDirectMessage(messageId, text) {
+    return new Promise((resolve, reject) => {
+      if (!this.socket || !this.socket.connected) {
+        return reject(new Error('Socket disconnected'));
+      }
+      this.socket.emit('edit_direct_message', { messageId, text }, (response) => {
+        if (response?.success) {
+          resolve(response.message);
+        } else {
+          reject(new Error(response?.error || 'Failed to edit message'));
+        }
+      });
+    });
+  }
+
   on(event, callback) {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
@@ -229,6 +258,7 @@ class ChatSocketService {
     }
     this.listeners.clear();
     this.currentLocalityId = null;
+    this.activeDirectChatPeerId = null;
   }
 }
 

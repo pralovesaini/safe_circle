@@ -93,6 +93,8 @@ const initialState = {
   conversations: [],
   unreadChatUsersCount: 0,
   unreadChatMessagesCount: 0,
+  incomingRequestsCount: 0,
+  activeDirectChatPeerId: null,
   activeMemberCount: 1,
   typingUsers: [], // Array of { userId, userName }
   isLoading: false,
@@ -150,6 +152,9 @@ export const chatSlice = createSlice({
     },
     clearChatError: (state) => {
       state.error = null;
+    },
+    setActiveDirectChatPeer: (state, action) => {
+      state.activeDirectChatPeerId = action.payload ? String(action.payload) : null;
     },
     directMessageReceived: (state, action) => {
       const { message, currentUserId } = action.payload || {};
@@ -281,6 +286,9 @@ export const chatSlice = createSlice({
           typeof action.payload?.totalUnreadMessages === 'number'
             ? action.payload.totalUnreadMessages
             : list.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
+        if (typeof action.payload?.incomingRequestsCount === 'number') {
+          state.incomingRequestsCount = action.payload.incomingRequestsCount;
+        }
       });
   }
 });
@@ -292,6 +300,7 @@ export const {
   messageDeletedReceived,
   announcementReceived,
   clearChatError,
+  setActiveDirectChatPeer,
   directMessageReceived,
   directConversationRead
 } = chatSlice.actions;

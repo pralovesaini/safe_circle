@@ -31,6 +31,10 @@ export const ConversationsListScreen = ({ navigation }) => {
   const localityId = currentLocality?._id || currentLocality;
 
   const [conversations, setConversations] = useState([]);
+  const [incomingRequests, setIncomingRequests] = useState([]);
+  const [outgoingRequests, setOutgoingRequests] = useState([]);
+  const [activeDmTab, setActiveDmTab] = useState('CHATS');
+  const [processingRequestId, setProcessingRequestId] = useState(null);
   const [activeVerifiedMembers, setActiveVerifiedMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,14 +42,19 @@ export const ConversationsListScreen = ({ navigation }) => {
 
   const fetchData = useCallback(async () => {
     try {
-      const [convRes, membersRes] = await Promise.all([
+      const [convRes, membersRes, reqRes] = await Promise.all([
         chatApi.getDirectConversations().catch(() => null),
-        localityId ? chatApi.getLocalityMembers(localityId).catch(() => null) : Promise.resolve(null)
+        localityId ? chatApi.getLocalityMembers(localityId).catch(() => null) : Promise.resolve(null),
+        chatApi.getChatRequests().catch(() => null)
       ]);
 
       const convData = convRes?.data?.data || convRes?.data || convRes;
       setConversations(Array.isArray(convData?.conversations) ? convData.conversations : []);
       dispatch(fetchDirectConversations());
+
+      const reqData = reqRes?.data?.data || reqRes?.data || reqRes;
+      setIncomingRequests(Array.isArray(reqData?.incoming) ? reqData.incoming : []);
+      setOutgoingRequests(Array.isArray(reqData?.outgoing) ? reqData.outgoing : []);
 
       const memData = membersRes?.data?.data || membersRes?.data || membersRes;
       const allMembers = Array.isArray(memData?.members) ? memData.members : [];
@@ -62,7 +71,7 @@ export const ConversationsListScreen = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [localityId, currentUser?._id]);
+  }, [localityId, currentUser?._id, dispatch]);
 
   useEffect(() => {
     fetchData();
@@ -85,12 +94,18 @@ export const ConversationsListScreen = ({ navigation }) => {
     const unsubDirectMsg = chatSocket.on('receive_direct_message', () => fetchData());
     const unsubSentMsg = chatSocket.on('direct_message_sent', () => fetchData());
     const unsubRead = chatSocket.on('direct_messages_read', () => fetchData());
+    const unsubEdited = chatSocket.on('direct_message_edited', () => fetchData());
+    const unsubReqReceived = chatSocket.on('chat_request_received', () => fetchData());
+    const unsubReqUpdated = chatSocket.on('chat_request_updated', () => fetchData());
 
     return () => {
       unsubLocalityPresence();
       unsubDirectMsg();
       unsubSentMsg();
       unsubRead();
+      unsubEdited();
+      unsubReqReceived();
+      unsubReqUpdated();
     };
   }, [fetchData]);
 
@@ -98,6 +113,130 @@ export const ConversationsListScreen = ({ navigation }) => {
     setRefreshing(true);
     fetchData();
   };
+
+  const handleAcceptRequest = async (reqItem) => {
+    const peer = reqItem?.requester;
+    if (!peer?._id || processingRequestId) return;
+    try {
+      setProcessingRequestId(reqItem._id);
+      await chatApi.acceptChatRequest(peer._id);
+      await fetchData();
+      setActiveDmTab('CHATS');
+      navigation.navigate('DirectChat', {
+        recipientId: peer._id,
+        recipientName: peer.fullName || 'Neighbor',
+        recipientRole: peer.role || 'CITIZEN',
+        recipientVerification: peer.verificationStatus || 'UNVERIFIED'
+      });
+    } catch (err) {
+      console.warn('[ConversationsListScreen] Accept request error:', err);
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleRejectRequest = async (reqItem) => {
+    const peer = reqItem?.requester;
+    if (!peer?._id || processingRequestId) return;
+    try {
+      setProcessingRequestId(reqItem._id);
+      await chatApi.rejectChatRequest(peer._id);
+      await fetchData();
+    } catch (err) {
+      console.warn('[ConversationsListScreen] Reject request error:', err);
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const renderRequestItem = ({ item }) => {
+    const requester = item.requester || {};
+    const isBusy = processingRequestId === item._id;
+    return (
+      <View
+        style={[
+          styles.requestCard,
+          { backgroundColor: colors.surface, borderColor: colors.border }
+        ]}
+      >
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() =>
+            navigation.navigate('DirectChat', {
+              recipientId: requester._id,
+              recipientName: requester.fullName || 'Neighbor',
+              recipientRole: requester.role || 'CITIZEN',
+              recipientVerification: requester.verificationStatus || 'UNVERIFIED'
+            })
+          }
+          style={{ flexDirection: 'row', alignItems: 'center' }}
+        >
+          <LinearGradient
+            colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
+            style={styles.onlineAvatar}
+          >
+            <Text style={styles.onlineAvatarText}>
+              {requester.fullName ? requester.fullName[0].toUpperCase() : '?'}
+            </Text>
+          </LinearGradient>
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[typography.subtitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                {requester.fullName || 'SafeCircle Member'}
+              </Text>
+              {requester.verificationStatus === 'VERIFIED' && (
+                <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
+              )}
+            </View>
+            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]} numberOfLines={2}>
+              {item.introMessage ? `"${item.introMessage}"` : 'Wants to send you a direct message'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.requestActionsRow}>
+          <TouchableOpacity
+            disabled={isBusy}
+            onPress={() => handleRejectRequest(item)}
+            style={[styles.requestDeclineBtn, { borderColor: colors.border, backgroundColor: colors.surfaceHighlight || '#F9FAFB' }]}
+          >
+            <Text style={[typography.buttonSmall, { color: colors.textSecondary }]}>
+              Decline
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            disabled={isBusy}
+            onPress={() => handleAcceptRequest(item)}
+            style={styles.requestAcceptBtn}
+          >
+            <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+              {isBusy ? 'Saving...' : 'Accept'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
+  const renderRequestsEmpty = () => (
+    <View style={{ paddingHorizontal: 14, paddingTop: 18 }}>
+      <AppCard style={styles.noOnlineCard}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="mail-open-outline" size={22} color={colors.textMuted} style={{ marginRight: 12 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
+              No Pending Message Requests
+            </Text>
+            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+              {outgoingRequests.length > 0
+                ? `You have ${outgoingRequests.length} sent request${outgoingRequests.length > 1 ? 's' : ''} awaiting approval.`
+                : 'New direct chat requests from members appear here for your approval.'}
+            </Text>
+          </View>
+        </View>
+      </AppCard>
+    </View>
+  );
 
   const handleOpenLocalityChat = () => navigation.navigate('DiscussionThreads');
   const handleOpenMembersDirectory = () => navigation.navigate('GroupMembers');
@@ -394,10 +533,56 @@ export const ConversationsListScreen = ({ navigation }) => {
               <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '700' }}>New Chat</Text>
             </TouchableOpacity>
           </View>
+
+          <View style={styles.dmSegmentRow}>
+            <TouchableOpacity
+              onPress={() => setActiveDmTab('CHATS')}
+              style={[styles.dmSegmentBtn, activeDmTab === 'CHATS' && styles.dmSegmentActive]}
+            >
+              <Text
+                style={[
+                  typography.buttonSmall,
+                  { color: activeDmTab === 'CHATS' ? '#CA2851' : colors.textSecondary }
+                ]}
+              >
+                Chats ({conversations.length})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setActiveDmTab('REQUESTS')}
+              style={[styles.dmSegmentBtn, activeDmTab === 'REQUESTS' && styles.dmSegmentActive]}
+            >
+              <Text
+                style={[
+                  typography.buttonSmall,
+                  { color: activeDmTab === 'REQUESTS' ? '#CA2851' : colors.textSecondary }
+                ]}
+              >
+                Requests
+              </Text>
+              {incomingRequests.length > 0 && (
+                <View style={styles.dmSegmentBadge}>
+                  <Text style={[typography.label, { color: '#FFFFFF', fontSize: 11 }]}>
+                    {incomingRequests.length}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {loading ? (
           <LoadingIndicator message="Loading direct chats & online members..." />
+        ) : activeDmTab === 'REQUESTS' ? (
+          <FlatList
+            data={incomingRequests}
+            keyExtractor={(item) => item._id}
+            renderItem={renderRequestItem}
+            contentContainerStyle={styles.listContent}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+            ListEmptyComponent={renderRequestsEmpty()}
+          />
         ) : (
           <FlatList
             data={conversations}
@@ -567,6 +752,68 @@ const styles = StyleSheet.create({
   noOnlineCard: {
     padding: 14,
     borderRadius: 16
+  },
+  dmSegmentRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 12,
+    gap: 6
+  },
+  dmSegmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 9,
+    gap: 6
+  },
+  dmSegmentActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    elevation: 2
+  },
+  dmSegmentBadge: {
+    backgroundColor: '#CA2851',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  requestCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10
+  },
+  requestActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12
+  },
+  requestDeclineBtn: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 9,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  requestAcceptBtn: {
+    flex: 1,
+    borderRadius: 10,
+    backgroundColor: '#CA2851',
+    paddingVertical: 9,
+    alignItems: 'center',
+    justifyContent: 'center'
   }
 });
 

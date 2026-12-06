@@ -21,6 +21,8 @@ export const MainTabNavigator = () => {
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
   const unreadChatUsersCount = useSelector((state) => state.chat.unreadChatUsersCount || 0);
+  const incomingRequestsCount = useSelector((state) => state.chat.incomingRequestsCount || 0);
+  const chatTabBadgeCount = unreadChatUsersCount + incomingRequestsCount;
   const baseTabBarStyle = {
     backgroundColor: colors.tabBarBg,
     borderTopColor: colors.tabBarBorder,
@@ -138,7 +140,7 @@ export const MainTabNavigator = () => {
                 'chatbubble-ellipses-outline',
                 color,
                 21,
-                unreadChatUsersCount
+                chatTabBadgeCount
               )
           };
         }}

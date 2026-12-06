@@ -22,7 +22,11 @@ import { LoadingIndicator } from '../../components/LoadingIndicator.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import chatApi from '../../services/chatApi.js';
 import chatSocket from '../../services/chatSocket.js';
-import { directConversationRead, fetchDirectConversations } from '../../redux/slices/chatSlice.js';
+import {
+  directConversationRead,
+  fetchDirectConversations,
+  setActiveDirectChatPeer
+} from '../../redux/slices/chatSlice.js';
 import { locationService } from '../../services/locationService.js';
 import { formatDate } from '../../utils/formatters.js';
 
@@ -43,6 +47,13 @@ export const DirectChatScreen = ({ navigation, route }) => {
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [isPeerTyping, setIsPeerTyping] = useState(false);
+  const [chatRequest, setChatRequest] = useState(null);
+  const [canMessage, setCanMessage] = useState(true);
+  const [requestIntro, setRequestIntro] = useState('');
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [editingMsg, setEditingMsg] = useState(null);
+  const [selectedMsg, setSelectedMsg] = useState(null);
+  const [expandedEdits, setExpandedEdits] = useState({});
   const [menuVisible, setMenuVisible] = useState(false);
 
   const flatListRef = useRef(null);
@@ -54,6 +65,8 @@ export const DirectChatScreen = ({ navigation, route }) => {
       const res = await chatApi.getDirectMessages(recipientId, { limit: 50 });
       const data = res?.data?.data || res?.data || res;
       setMessages(Array.isArray(data?.messages) ? data.messages : []);
+      if (data?.chatRequest !== undefined) setChatRequest(data.chatRequest);
+      if (typeof data?.canMessage === 'boolean') setCanMessage(data.canMessage);
       dispatch(directConversationRead(recipientId));
       chatSocket.markDirectRead(recipientId);
       chatApi.markDirectMessagesRead(recipientId).catch(() => {});
@@ -63,11 +76,28 @@ export const DirectChatScreen = ({ navigation, route }) => {
     } finally {
       setLoading(false);
     }
-  }, [recipientId]);
+  }, [recipientId, dispatch]);
 
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
+
+  useEffect(() => {
+    if (!recipientId) return undefined;
+    const syncActive = (active) => {
+      const peer = active ? recipientId : null;
+      dispatch(setActiveDirectChatPeer(peer));
+      chatSocket.setActiveDirectChat(peer);
+    };
+    syncActive(true);
+    const unsubFocus = navigation.addListener('focus', () => syncActive(true));
+    const unsubBlur = navigation.addListener('blur', () => syncActive(false));
+    return () => {
+      unsubFocus();
+      unsubBlur();
+      syncActive(false);
+    };
+  }, [recipientId, navigation, dispatch]);
 
   useEffect(() => {
     const unsubReceive = chatSocket.on('receive_direct_message', (newMsg) => {
@@ -104,16 +134,42 @@ export const DirectChatScreen = ({ navigation, route }) => {
       }
     });
 
+    const unsubEdited = chatSocket.on('direct_message_edited', (updatedMsg) => {
+      if (!updatedMsg?._id) return;
+      setMessages((prev) => prev.map((m) => (m._id === updatedMsg._id ? updatedMsg : m)));
+    });
+
+    const handleReqEvent = (reqDoc) => {
+      if (!reqDoc) return;
+      const reqId = reqDoc.requester?._id || reqDoc.requester;
+      const recId = reqDoc.recipient?._id || reqDoc.recipient;
+      if (String(reqId) === String(recipientId) || String(recId) === String(recipientId)) {
+        setChatRequest(reqDoc);
+        const accepted = reqDoc.status === 'ACCEPTED';
+        setCanMessage(accepted);
+        if (accepted) {
+          fetchHistory();
+        }
+      }
+    };
+
+    const unsubReqRecv = chatSocket.on('chat_request_received', handleReqEvent);
+    const unsubReqUpd = chatSocket.on('chat_request_updated', handleReqEvent);
+
     return () => {
       unsubReceive();
       unsubSent();
       unsubTyping();
       unsubRead();
+      unsubEdited();
+      unsubReqRecv();
+      unsubReqUpd();
     };
-  }, [recipientId, currentUser]);
+  }, [recipientId, currentUser, dispatch, fetchHistory]);
 
   const handleInputChange = (text) => {
     setInputText(text);
+    if (!canMessage) return;
     chatSocket.sendDirectTyping(recipientId, true);
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
@@ -123,12 +179,28 @@ export const DirectChatScreen = ({ navigation, route }) => {
 
   const handleSend = async () => {
     const textToSend = inputText.trim();
-    if (!textToSend || sending) return;
+    if (!textToSend || sending || !canMessage) return;
 
     try {
       setSending(true);
       setInputText('');
       chatSocket.sendDirectTyping(recipientId, false);
+
+      if (editingMsg?._id) {
+        const msgId = editingMsg._id;
+        setEditingMsg(null);
+        try {
+          const edited = await chatSocket.editDirectMessage(msgId, textToSend);
+          setMessages((prev) => prev.map((m) => (m._id === edited._id ? edited : m)));
+        } catch (socketErr) {
+          const res = await chatApi.editDirectMessage(msgId, textToSend);
+          const edited = res?.data?.data?.message || res?.data?.message || res?.message;
+          if (edited) {
+            setMessages((prev) => prev.map((m) => (m._id === edited._id ? edited : m)));
+          }
+        }
+        return;
+      }
 
       try {
         const deliveredMsg = await chatSocket.sendDirectMessage(recipientId, textToSend);
@@ -141,10 +213,60 @@ export const DirectChatScreen = ({ navigation, route }) => {
         }
       }
     } catch (err) {
-      Alert.alert('Send Failed', err.message || 'Could not send message.');
+      Alert.alert('Action Failed', err?.response?.data?.message || err.message || 'Could not process message.');
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSendChatRequest = async () => {
+    if (!recipientId || submittingRequest) return;
+    try {
+      setSubmittingRequest(true);
+      const res = await chatApi.sendChatRequest(recipientId, requestIntro.trim());
+      const reqDoc = res?.data?.data?.chatRequest || res?.data?.chatRequest || res?.chatRequest;
+      if (reqDoc) {
+        setChatRequest(reqDoc);
+        setCanMessage(reqDoc.status === 'ACCEPTED');
+      }
+      setRequestIntro('');
+    } catch (err) {
+      Alert.alert('Request Failed', err?.response?.data?.message || err.message || 'Could not send chat request.');
+    } finally {
+      setSubmittingRequest(false);
+    }
+  };
+
+  const handleRespondToRequest = async (accept) => {
+    if (!recipientId || submittingRequest) return;
+    try {
+      setSubmittingRequest(true);
+      const res = accept
+        ? await chatApi.acceptChatRequest(recipientId)
+        : await chatApi.rejectChatRequest(recipientId);
+      const reqDoc = res?.data?.data?.chatRequest || res?.data?.chatRequest || res?.chatRequest;
+      if (reqDoc) {
+        setChatRequest(reqDoc);
+        setCanMessage(reqDoc.status === 'ACCEPTED');
+      }
+      dispatch(fetchDirectConversations());
+      if (accept) {
+        await fetchHistory();
+      }
+    } catch (err) {
+      Alert.alert('Error', err?.response?.data?.message || err.message || 'Could not update request.');
+    } finally {
+      setSubmittingRequest(false);
+    }
+  };
+
+  const canEditWithin24h = (msg) => {
+    if (!msg?.createdAt) return false;
+    return Date.now() - new Date(msg.createdAt).getTime() <= 24 * 60 * 60 * 1000;
+  };
+
+  const toggleEditHistory = (msgId) => {
+    setExpandedEdits((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
   };
 
   const handleShareLocationPin = async () => {
@@ -278,38 +400,84 @@ export const DirectChatScreen = ({ navigation, route }) => {
       </>
     );
 
+    const hasEdits = Boolean(item.isEdited && Array.isArray(item.editHistory) && item.editHistory.length > 0);
+    const isExpanded = Boolean(expandedEdits[item._id]);
+
     return (
       <View
         style={[
           styles.messageRow,
           isMe ? styles.selfRow : styles.peerRow,
-          { marginTop: isSamePrev ? 2 : 10, marginBottom: 1 }
+          { flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start', marginTop: isSamePrev ? 2 : 10, marginBottom: 1 }
         ]}
       >
-        {isMe ? (
-          <LinearGradient
-            colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.bubble, bubbleRadiusStyle]}
+        {hasEdits && (
+          <TouchableOpacity
+            onPress={() => toggleEditHistory(item._id)}
+            style={[styles.editedToggleBtn, { alignSelf: isMe ? 'flex-end' : 'flex-start' }]}
+            accessibilityLabel={isExpanded ? 'Hide edits' : 'Edited'}
           >
-            {bubbleInner}
-          </LinearGradient>
-        ) : (
+            <Text style={styles.editedToggleText}>
+              {isExpanded ? 'Hide edits' : 'Edited'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {hasEdits && isExpanded && item.editHistory.map((hist, hIdx) => (
           <View
+            key={`${item._id}-hist-${hIdx}`}
             style={[
-              styles.bubble,
-              bubbleRadiusStyle,
+              styles.prevVersionBubble,
               {
-                backgroundColor: colors.surfaceElevated || colors.surface,
-                borderColor: colors.border,
-                borderWidth: 1
+                backgroundColor: isMe ? '#CA2851' : (colors.surfaceSecondary || '#F3F4F6'),
+                alignSelf: isMe ? 'flex-end' : 'flex-start'
               }
             ]}
           >
-            {bubbleInner}
+            <Text style={[styles.messageText, { color: isMe ? 'rgba(255,255,255,0.92)' : colors.textSecondary, fontSize: 13 }]}>
+              {hist.text}
+            </Text>
           </View>
-        )}
+        ))}
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
+          {isMe && (
+            <TouchableOpacity
+              onPress={() => setSelectedMsg(item)}
+              style={{ padding: 6, marginRight: 2 }}
+              accessibilityLabel="Message options"
+            >
+              <Ionicons name="ellipsis-vertical" size={14} color={colors.textMuted} />
+            </TouchableOpacity>
+          )}
+
+          {isMe ? (
+            <TouchableOpacity activeOpacity={0.9} onLongPress={() => setSelectedMsg(item)}>
+              <LinearGradient
+                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[styles.bubble, bubbleRadiusStyle]}
+              >
+                {bubbleInner}
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : (
+            <View
+              style={[
+                styles.bubble,
+                bubbleRadiusStyle,
+                {
+                  backgroundColor: colors.surfaceElevated || colors.surface,
+                  borderColor: colors.border,
+                  borderWidth: 1
+                }
+              ]}
+            >
+              {bubbleInner}
+            </View>
+          )}
+        </View>
       </View>
     );
   };
@@ -396,15 +564,19 @@ export const DirectChatScreen = ({ navigation, route }) => {
               }
               ListEmptyComponent={
                 <EmptyState
-                  icon="🔒"
-                  title="Secure 1-to-1 Chat"
-                  description={`Send a direct message to ${recipientName}. All messages are transmitted securely.`}
+                  icon={!canMessage ? '🛡️' : '🔒'}
+                  title={!canMessage ? 'Chat Request Required' : 'Secure 1-to-1 Chat'}
+                  description={
+                    !canMessage
+                      ? `Direct messaging with ${recipientName} requires mutual chat approval.`
+                      : `Send a direct message to ${recipientName}. All messages are transmitted securely.`
+                  }
                 />
               }
             />
           )}
 
-          {isPeerTyping && (
+          {isPeerTyping && canMessage && (
             <View style={styles.typingBox}>
               <Text style={{ fontSize: 12, fontStyle: 'italic', color: colors.primary }}>
                 {recipientName} is typing...
@@ -412,55 +584,215 @@ export const DirectChatScreen = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Sleek Floating Pill Composer */}
-          <View style={[styles.composerBox, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
-            <TouchableOpacity
-              style={[styles.attachBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary + '33', borderWidth: 1 }]}
-              onPress={handleShareLocationPin}
-              accessibilityLabel="Share live GPS pin"
-            >
-              <Ionicons name="location" size={19} color={colors.primary} />
-            </TouchableOpacity>
+          {editingMsg && (
+            <View style={[styles.editingBanner, { backgroundColor: colors.surfaceHighlight || '#FFF1F2', borderTopColor: colors.border }]}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={[typography.label, { color: '#CA2851', fontSize: 11 }]}>
+                  Editing message (within 24h)
+                </Text>
+                <Text style={[typography.caption, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {editingMsg.text}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setEditingMsg(null);
+                  setInputText('');
+                }}
+              >
+                <Ionicons name="close-circle" size={20} color="#CA2851" />
+              </TouchableOpacity>
+            </View>
+          )}
 
-            <TextInput
-              style={[
-                styles.inputField,
-                {
-                  backgroundColor: colors.inputBg || colors.surfaceSecondary,
-                  color: colors.textPrimary,
-                  borderColor: colors.border
-                }
-              ]}
-              placeholder="Message..."
-              placeholderTextColor={colors.textMuted}
-              value={inputText}
-              onChangeText={handleInputChange}
-              multiline
-              maxLength={1000}
-            />
+          {/* Sleek Composer or Instagram-style Chat Request Gate */}
+          {!loading && !canMessage ? (() => {
+            const myId = String(currentUser?._id || '');
+            const requesterId = String(chatRequest?.requester?._id || chatRequest?.requester || '');
+            const isIncoming = chatRequest?.status === 'PENDING' && requesterId && requesterId !== myId;
+            const isOutgoing = chatRequest?.status === 'PENDING' && requesterId === myId;
+            const isRejected = chatRequest?.status === 'REJECTED';
 
-            <TouchableOpacity
-              onPress={handleSend}
-              disabled={!inputText.trim() || sending}
-              accessibilityLabel="Send message"
-            >
-              {inputText.trim() ? (
-                <LinearGradient
-                  colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.sendBtn}
+            if (isIncoming) {
+              return (
+                <View style={[styles.requestFooterCard, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
+                  <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
+                    Accept message request from {recipientName}?
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 3 }]}>
+                    {chatRequest?.introMessage
+                      ? `"${chatRequest.introMessage}"`
+                      : 'If you accept, both of you can exchange messages and see chat updates.'}
+                  </Text>
+                  <View style={styles.requestActionRow}>
+                    <TouchableOpacity
+                      disabled={submittingRequest}
+                      onPress={() => handleRespondToRequest(false)}
+                      style={[styles.requestRejectBtn, { borderColor: colors.border, backgroundColor: colors.surfaceSecondary }]}
+                    >
+                      <Text style={[typography.buttonSmall, { color: colors.textSecondary }]}>Decline</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      disabled={submittingRequest}
+                      onPress={() => handleRespondToRequest(true)}
+                      style={styles.requestApproveBtn}
+                    >
+                      <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+                        {submittingRequest ? 'Accepting...' : 'Accept'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            }
+
+            if (isOutgoing) {
+              return (
+                <View style={[styles.requestFooterCard, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
+                  <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
+                    Message Request Sent
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 3 }]}>
+                    Waiting for {recipientName} to accept your request before you can send messages.
+                  </Text>
+                </View>
+              );
+            }
+
+            if (isRejected) {
+              return (
+                <View style={[styles.requestFooterCard, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
+                  <Text style={[typography.subtitle, { color: colors.emergency || '#CA2851' }]}>
+                    Request Declined
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 3 }]}>
+                    {requesterId === myId
+                      ? `${recipientName} declined your chat request.`
+                      : `You declined ${recipientName}'s chat request.`}
+                  </Text>
+                  {requesterId !== myId && (
+                    <TouchableOpacity
+                      disabled={submittingRequest}
+                      onPress={() => handleRespondToRequest(true)}
+                      style={styles.requestPrimaryBtn}
+                    >
+                      <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>Accept Request</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            }
+
+            return (
+              <View style={[styles.requestFooterCard, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
+                <Text style={[typography.subtitle, { color: colors.textPrimary, marginBottom: 6 }]}>
+                  Send a Chat Request
+                </Text>
+                <TextInput
+                  style={[
+                    styles.requestNoteInput,
+                    {
+                      backgroundColor: colors.inputBg || colors.surfaceSecondary,
+                      color: colors.textPrimary,
+                      borderColor: colors.border
+                    }
+                  ]}
+                  placeholder="Optional intro note with your request..."
+                  placeholderTextColor={colors.textMuted}
+                  value={requestIntro}
+                  onChangeText={setRequestIntro}
+                  maxLength={300}
+                />
+                <TouchableOpacity
+                  disabled={submittingRequest}
+                  onPress={handleSendChatRequest}
+                  style={styles.requestPrimaryBtn}
                 >
-                  <Ionicons name="send" size={16} color="#FFFFFF" />
-                </LinearGradient>
+                  <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+                    {submittingRequest ? 'Sending Request...' : 'Send Chat Request'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })() : (
+            <View style={[styles.composerBox, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
+              <TouchableOpacity
+                style={[styles.attachBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary + '33', borderWidth: 1 }]}
+                onPress={handleShareLocationPin}
+                accessibilityLabel="Share live GPS pin"
+              >
+                <Ionicons name="location" size={19} color={colors.primary} />
+              </TouchableOpacity>
+
+              <TextInput
+                style={[
+                  styles.inputField,
+                  {
+                    backgroundColor: colors.inputBg || colors.surfaceSecondary,
+                    color: colors.textPrimary,
+                    borderColor: colors.border
+                  }
+                ]}
+                placeholder={editingMsg ? 'Edit message...' : 'Message...'}
+                placeholderTextColor={colors.textMuted}
+                value={inputText}
+                onChangeText={handleInputChange}
+                multiline
+                maxLength={1000}
+              />
+
+              <TouchableOpacity
+                onPress={handleSend}
+                disabled={!inputText.trim() || sending}
+                accessibilityLabel="Send message"
+              >
+                {inputText.trim() ? (
+                  <LinearGradient
+                    colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.sendBtn}
+                  >
+                    <Ionicons name={editingMsg ? 'checkmark' : 'send'} size={16} color="#FFFFFF" />
+                  </LinearGradient>
+                ) : (
+                  <View style={[styles.sendBtn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border, borderWidth: 1 }]}>
+                    <Ionicons name="send" size={16} color={colors.textMuted} />
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+        </KeyboardAvoidingView>
+
+        <Modal visible={Boolean(selectedMsg)} transparent animationType="fade" onRequestClose={() => setSelectedMsg(null)}>
+          <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setSelectedMsg(null)}>
+            <View style={[styles.menuSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {canEditWithin24h(selectedMsg) ? (
+                <TouchableOpacity
+                  style={[styles.menuItem, { borderBottomColor: colors.divider }]}
+                  onPress={() => {
+                    const target = selectedMsg;
+                    setSelectedMsg(null);
+                    setEditingMsg(target);
+                    setInputText(target?.text || '');
+                  }}
+                >
+                  <Ionicons name="create-outline" size={18} color="#CA2851" style={{ marginRight: 10 }} />
+                  <Text style={[styles.menuText, { color: '#CA2851' }]}>Edit Message</Text>
+                </TouchableOpacity>
               ) : (
-                <View style={[styles.sendBtn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border, borderWidth: 1 }]}>
-                  <Ionicons name="send" size={16} color={colors.textMuted} />
+                <View style={[styles.menuItem, { borderBottomColor: colors.divider }]}>
+                  <Ionicons name="time-outline" size={18} color={colors.textMuted} style={{ marginRight: 10 }} />
+                  <Text style={[styles.menuText, { color: colors.textMuted }]}>Edit window expired (24h limit)</Text>
                 </View>
               )}
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
+              <TouchableOpacity style={[styles.menuItem, { borderBottomWidth: 0 }]} onPress={() => setSelectedMsg(null)}>
+                <Text style={[styles.menuText, { color: colors.textSecondary }]}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </Modal>
 
         <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
           <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setMenuVisible(false)}>
@@ -606,7 +938,75 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     borderBottomWidth: StyleSheet.hairlineWidth
   },
-  menuText: { fontSize: 15, fontWeight: '700' }
+  menuText: { fontSize: 15, fontWeight: '700' },
+  editedToggleBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+    marginBottom: 4
+  },
+  editedToggleText: {
+    fontSize: 11,
+    color: '#CA2851',
+    fontWeight: '600'
+  },
+  prevVersionBubble: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    marginBottom: 4,
+    opacity: 0.72,
+    maxWidth: '78%'
+  },
+  editingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderTopWidth: 1
+  },
+  requestFooterCard: {
+    padding: 16,
+    borderTopWidth: 1
+  },
+  requestActionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12
+  },
+  requestRejectBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  requestApproveBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: '#CA2851',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  requestPrimaryBtn: {
+    marginTop: 10,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#CA2851',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  requestNoteInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    maxHeight: 80
+  }
 });
 
 export default DirectChatScreen;

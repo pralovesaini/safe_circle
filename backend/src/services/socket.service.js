@@ -12,8 +12,22 @@ let io = null;
 const localityActiveSockets = new Map();
 // Track currently online authenticated userIds: userId -> Set of socketIds
 const onlineUserSockets = new Map();
+// Track active 1-to-1 chat views: socketId -> { userId, peerId }
+const activeDirectChats = new Map();
 
 export const getOnlineUserIds = () => new Set(onlineUserSockets.keys());
+
+export const isUserActivelyInChatWith = (userId, peerId) => {
+  if (!userId || !peerId) return false;
+  const uid = String(userId);
+  const pid = String(peerId);
+  for (const entry of activeDirectChats.values()) {
+    if (entry.userId === uid && entry.peerId === pid) {
+      return true;
+    }
+  }
+  return false;
+};
 
 export const initSocketServer = (httpServer) => {
   io = new Server(httpServer, {
@@ -386,7 +400,7 @@ export const initSocketServer = (httpServer) => {
           return callback({ success: false, error: 'Cannot send direct messages to yourself.' });
         }
 
-        const { DirectMessage, User: UserModel } = await import('../models/index.js');
+        const { DirectMessage, ChatRequest, User: UserModel } = await import('../models/index.js');
         const recipient = await UserModel.findById(recipientId);
         if (!recipient || !recipient.isActive) {
           return callback({ success: false, error: 'Recipient user account not found.' });
@@ -401,6 +415,15 @@ export const initSocketServer = (httpServer) => {
 
         const [id1, id2] = [user._id.toString(), recipientId.toString()].sort();
         const convId = `${id1}_${id2}`;
+
+        const chatReq = await ChatRequest.findOne({ conversationId: convId });
+        const hasLegacyMsgs = !chatReq ? await DirectMessage.exists({ conversationId: convId }) : false;
+        if (chatReq?.status !== 'ACCEPTED' && !hasLegacyMsgs) {
+          return callback({
+            success: false,
+            error: 'Chat request must be accepted before sending messages.'
+          });
+        }
 
         const newMsg = await DirectMessage.create({
           conversationId: convId,
@@ -419,23 +442,27 @@ export const initSocketServer = (httpServer) => {
         io.to(`user:${recipientId}`).emit('receive_direct_message', populated);
         io.to(`user:${user._id}`).emit('direct_message_sent', populated);
 
-        try {
-          const { notificationService } = await import('./notification.service.js');
-          notificationService.createAndEmit({
-            recipient: recipientId,
-            actor: user._id,
-            type: 'MESSAGE',
-            priority: 'NORMAL',
-            title: `New message from ${user.fullName || 'Neighbor'}`,
-            body: text.trim().slice(0, 140),
-            data: {
-              senderId: String(user._id),
-              senderName: user.fullName,
-              senderRole: user.role,
-              senderVerification: user.verificationStatus
-            }
-          });
-        } catch (e) {}
+        // Suppress notifications when the recipient is actively inside this 1-to-1 chat
+        const recipientViewingThisChat = isUserActivelyInChatWith(recipientId, user._id);
+        if (!recipientViewingThisChat) {
+          try {
+            const { notificationService } = await import('./notification.service.js');
+            notificationService.createAndEmit({
+              recipient: recipientId,
+              actor: user._id,
+              type: 'MESSAGE',
+              priority: 'NORMAL',
+              title: `New message from ${user.fullName || 'Neighbor'}`,
+              body: text.trim().slice(0, 140),
+              data: {
+                senderId: String(user._id),
+                senderName: user.fullName,
+                senderRole: user.role,
+                senderVerification: user.verificationStatus
+              }
+            });
+          } catch (e) {}
+        }
 
         callback({ success: true, message: populated });
       } catch (err) {
@@ -489,8 +516,65 @@ export const initSocketServer = (httpServer) => {
       }
     });
 
+    // 14. Track active 1-to-1 chat room focus to suppress redundant notifications
+    socket.on('set_active_direct_chat', ({ peerId }) => {
+      if (peerId) {
+        activeDirectChats.set(socket.id, { userId: String(user._id), peerId: String(peerId) });
+      } else {
+        activeDirectChats.delete(socket.id);
+      }
+    });
+
+    // 15. Direct Message Edit (24-hour window + previous edit history)
+    socket.on('edit_direct_message', async ({ messageId, text }, callback = () => {}) => {
+      try {
+        const trimmed = (text || '').trim();
+        if (!messageId || !trimmed) {
+          return callback({ success: false, error: 'Message ID and updated text are required.' });
+        }
+        if (trimmed.length > 1000) {
+          return callback({ success: false, error: 'Message cannot exceed 1000 characters.' });
+        }
+        const { DirectMessage } = await import('../models/index.js');
+        const msg = await DirectMessage.findById(messageId);
+        if (!msg) {
+          return callback({ success: false, error: 'Message not found.' });
+        }
+        if (String(msg.sender) !== String(user._id)) {
+          return callback({ success: false, error: 'Only the sender can edit this message.' });
+        }
+        const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+        if (Date.now() - new Date(msg.createdAt).getTime() > TWENTY_FOUR_HOURS_MS) {
+          return callback({ success: false, error: 'Messages can only be edited within 24 hours of sending.' });
+        }
+        if (msg.text === trimmed) {
+          const existingPop = await DirectMessage.findById(msg._id)
+            .populate('sender', 'fullName role verificationStatus')
+            .populate('recipient', 'fullName role verificationStatus');
+          return callback({ success: true, message: existingPop });
+        }
+
+        msg.editHistory.push({ text: msg.text, editedAt: new Date() });
+        msg.text = trimmed;
+        msg.isEdited = true;
+        msg.editedAt = new Date();
+        await msg.save();
+
+        const populated = await DirectMessage.findById(msg._id)
+          .populate('sender', 'fullName role verificationStatus')
+          .populate('recipient', 'fullName role verificationStatus');
+
+        io.to(`user:${msg.recipient}`).emit('direct_message_edited', populated);
+        io.to(`user:${msg.sender}`).emit('direct_message_edited', populated);
+        callback({ success: true, message: populated });
+      } catch (err) {
+        callback({ success: false, error: err.message });
+      }
+    });
+
     // Disconnect cleanup
     socket.on('disconnect', () => {
+      activeDirectChats.delete(socket.id);
       const uidStr = String(user._id);
       const userSockets = onlineUserSockets.get(uidStr);
       if (userSockets) {
