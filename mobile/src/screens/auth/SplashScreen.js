@@ -35,7 +35,7 @@ export const SplashScreen = ({ navigation }) => {
     <AppBackground>
       <View style={styles.container}>
         <LinearGradient
-          colors={colors.gradientPrimary || ['#7C3AED', '#DB2777']}
+          colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.logoRing}
@@ -74,10 +74,10 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#8B5CF6',
+    shadowColor: '#CA2851',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
     elevation: 8
   },
   footerBadge: {

@@ -9,21 +9,21 @@
   --sc-apricot: #FFB173;
   --sc-cream: #FFE3B3;
 
-  --sc-bg: #F9FAFB;
+  --sc-bg: #FFFFFF;
   --sc-header: #FFFFFF;
   --sc-sidebar: #FFFFFF;
   --sc-surface: #FFFFFF;
-  --sc-surface-soft: #FFF8F5;
-  --sc-surface-hover: #FFF0F3;
-  --sc-chat-canvas: #F8F5F6;
+  --sc-surface-soft: #FAF9FB;
+  --sc-surface-hover: #FFF2F3;
+  --sc-chat-canvas: #FBFBFC;
   --sc-bubble-peer: #FFFFFF;
   --sc-input: #FFFFFF;
-  --sc-border: #ECE3E6;
-  --sc-border-strong: #E4CCD2;
-  --sc-text: #1A1115;
-  --sc-text-2: #4A373E;
-  --sc-muted: #7C656E;
-  --sc-shadow: 0 1px 2px rgba(26, 17, 21, 0.04), 0 8px 24px rgba(202, 40, 81, 0.05);
+  --sc-border: #EFECEF;
+  --sc-border-strong: #E4D7DB;
+  --sc-text: #1A1A22;
+  --sc-text-2: #524C54;
+  --sc-muted: #7C7780;
+  --sc-shadow: 0 2px 6px rgba(26, 26, 34, 0.03), 0 10px 26px rgba(202, 40, 81, 0.04);
   --sc-gradient: linear-gradient(135deg, #CA2851 0%, #FF6766 100%);
   --sc-gradient-sunset: linear-gradient(135deg, #CA2851 0%, #FF6766 55%, #FFB173 100%);
 }
@@ -48,11 +48,16 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--sc-bg);
   color: var(--sc-text);
   margin: 0;
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', 'Source Sans 3', -apple-system, sans-serif;
+  letter-spacing: -0.015em;
 }
 
 .sc-shell {

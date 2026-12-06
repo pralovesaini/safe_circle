@@ -26,34 +26,34 @@ export const lightColors = {
   info: '#1D4ED8',
   infoBg: '#EFF6FF',
 
-  // Neutrals / Crisp White & Pearl Surfaces
-  background: '#FAFAFB',       // Clean Modern Pearl White
+  // Neutrals / Pure White Minimalist Surfaces
+  background: '#FFFFFF',       // Pure Crisp White Canvas
   surface: '#FFFFFF',          // Pure Crisp White Card Surface
-  surfaceSecondary: '#FFF7F3', // Warm Cream-Blush Secondary Surface
+  surfaceSecondary: '#F8F7F9', // Whisper-Soft Pearl Tile Surface
   surfaceElevated: '#FFFFFF',
-  inputBg: '#F6F4F5',
+  inputBg: '#F9FAFB',
   card: '#FFFFFF',
-  border: '#F0E1E4',           // Subtle Crisp Rose-Slate Border
-  divider: '#F3EAEB',
+  border: '#EFECEF',           // Ultra-Clean Hairline Border
+  divider: '#F3F1F4',
 
-  // Typography (WCAG AA/AAA Contrast on #FFFFFF)
-  textPrimary: '#1A1115',      // Crisp Charcoal Espresso
-  textSecondary: '#543E46',    // Balanced Slate Plum
-  textMuted: '#866D75',        // Refined Muted Taupe
+  // Typography (High-Contrast Minimalist Charcoal + Muted Editorial Slate)
+  textPrimary: '#1A1A22',
+  textSecondary: '#666672',
+  textMuted: '#9898A3',
   textInverse: '#FFFFFF',
 
   // Navigation
   tabBarBg: '#FFFFFF',
-  tabBarBorder: '#EFE3E6',
+  tabBarBorder: '#F0EEF1',
   tabBarActive: '#CA2851',
-  tabBarInactive: '#7E676E',
+  tabBarInactive: '#8E8E98',
 
-  // Smooth Marple + Crisp White Gradients
-  gradientBg: ['#FFFFFF', '#FFF9F6', '#FDF6F7'],
+  // Pure White Backdrop + Crisp Marple Accents
+  gradientBg: ['#FFFFFF', '#FFFFFF', '#FFFDFC'],
   gradientPrimary: ['#CA2851', '#FF6766'],
   gradientSunset: ['#CA2851', '#FF6766', '#FFB173'],
   gradientDanger: ['#CA2851', '#FF6766'],
-  gradientCard: ['#FFFFFF', '#FFF8F2']
+  gradientCard: ['#FFFFFF', '#FFFFFF']
 };
 
 export const darkColors = {

@@ -76,15 +76,15 @@ export const LoginScreen = ({ navigation }) => {
             {/* Cosmic Brand Header */}
             <View style={styles.brandHeader}>
               <LinearGradient
-                colors={colors.gradientPrimary || ['#7C3AED', '#DB2777']}
+                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.shieldCircle}
               >
-                <Ionicons name="shield-checkmark" size={34} color="#FFFFFF" />
+                <Ionicons name="shield-checkmark" size={32} color="#FFFFFF" />
               </LinearGradient>
-              <Text style={[styles.brandTitle, { color: colors.textPrimary }]}>SafeCircle</Text>
-              <Text style={[styles.brandTagline, { color: colors.textSecondary }]}>
+              <Text style={[typography.h1, styles.brandTitle, { color: colors.textPrimary }]}>SafeCircle</Text>
+              <Text style={[typography.bodySmall, styles.brandTagline, { color: colors.textSecondary }]}>
                 Safe Today, Strong Tomorrow
               </Text>
             </View>
@@ -202,31 +202,30 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#8B5CF6',
+    shadowColor: '#CA2851',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.42,
+    shadowOpacity: 0.24,
     shadowRadius: 14,
-    elevation: 6,
+    elevation: 4,
     marginBottom: 12
   },
   brandTitle: {
     fontSize: 28,
-    fontWeight: '800',
     letterSpacing: -0.5
   },
   brandTagline: {
-    fontSize: 13,
+    fontSize: 13.5,
     marginTop: 4
   },
   glassCard: {
     borderWidth: 1,
     borderRadius: 24,
     padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 6
+    shadowColor: '#1A1A22',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    elevation: 3
   },
   footer: {
     flexDirection: 'row',

@@ -50,7 +50,7 @@ export const STORAGE_KEYS = {
   AUTH_TOKEN: 'safecircle_auth_token',
   USER_DATA: 'safecircle_user_data',
   LOCALITY_DATA: 'safecircle_locality_data',
-  THEME_PREFERENCE: 'safecircle_theme_mode',
+  THEME_PREFERENCE: 'safecircle_theme_mode_v2',
   COORDINATE_FUZZING: 'safecircle_coord_fuzzing',
   SERVER_URL: 'safecircle_server_url'
 };

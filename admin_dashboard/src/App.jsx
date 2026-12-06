@@ -51,7 +51,7 @@ function formatAuditSummary(log) {
 export default function App() {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('safecircle_admin_token'));
-  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('safecircle_admin_theme') || 'light');
+  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('safecircle_admin_theme_v2') || 'light');
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -62,7 +62,7 @@ export default function App() {
     try {
       const meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) meta.setAttribute('content', themeMode);
-      localStorage.setItem('safecircle_admin_theme', themeMode);
+      localStorage.setItem('safecircle_admin_theme_v2', themeMode);
     } catch (e) {}
   }, [themeMode]);
 

@@ -44,7 +44,6 @@ export const AppInput = ({
             {
               color: isDark ? colors.textSecondary : colors.textPrimary,
               fontSize: 13,
-              fontWeight: '600',
               marginBottom: 6
             }
           ]}
