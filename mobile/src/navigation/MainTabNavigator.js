@@ -1,5 +1,6 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +21,14 @@ export const MainTabNavigator = () => {
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
   const unreadChatUsersCount = useSelector((state) => state.chat.unreadChatUsersCount || 0);
+  const baseTabBarStyle = {
+    backgroundColor: colors.tabBarBg,
+    borderTopColor: colors.tabBarBorder,
+    borderTopWidth: 1,
+    height: 60 + bottomPad,
+    paddingBottom: bottomPad,
+    paddingTop: 6
+  };
 
   const renderIcon = (focused, activeName, inactiveName, color, size = 21, badgeCount = 0) => (
     <View style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -68,14 +77,7 @@ export const MainTabNavigator = () => {
         screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarStyle: {
-          backgroundColor: colors.tabBarBg,
-          borderTopColor: colors.tabBarBorder,
-          borderTopWidth: 1,
-          height: 60 + bottomPad,
-          paddingBottom: bottomPad,
-          paddingTop: 6
-        },
+        tabBarStyle: baseTabBarStyle,
         tabBarActiveTintColor: colors.tabBarActive,
         tabBarInactiveTintColor: colors.tabBarInactive,
         tabBarLabelStyle: {
@@ -123,17 +125,22 @@ export const MainTabNavigator = () => {
       <Tab.Screen
         name="CommunityTab"
         component={CommunityStackNavigator}
-        options={{
-          tabBarLabel: 'Chat',
-          tabBarIcon: ({ focused, color }) =>
-            renderIcon(
-              focused,
-              'chatbubble-ellipses',
-              'chatbubble-ellipses-outline',
-              color,
-              21,
-              unreadChatUsersCount
-            )
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route) ?? 'ConversationsList';
+          const hideTabs = routeName === 'DirectChat' || routeName === 'DiscussionThreads';
+          return {
+            tabBarLabel: 'Chat',
+            tabBarStyle: hideTabs ? { display: 'none' } : baseTabBarStyle,
+            tabBarIcon: ({ focused, color }) =>
+              renderIcon(
+                focused,
+                'chatbubble-ellipses',
+                'chatbubble-ellipses-outline',
+                color,
+                21,
+                unreadChatUsersCount
+              )
+          };
         }}
       />
       <Tab.Screen

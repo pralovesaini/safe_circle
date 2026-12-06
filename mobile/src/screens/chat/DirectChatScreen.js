@@ -194,61 +194,122 @@ export const DirectChatScreen = ({ navigation, route }) => {
   const renderStatusCheckmarks = (item, isMe) => {
     if (!isMe) return null;
     if (item.status === 'READ') {
-      return <Ionicons name="checkmark-done" size={14} color="#FFFFFF" style={{ marginLeft: 4 }} />;
+      return <Ionicons name="checkmark-done" size={14} color="#E0F2FE" style={{ marginLeft: 4 }} />;
     }
     return (
       <Ionicons
         name={item.status === 'DELIVERED' ? 'checkmark-done' : 'checkmark'}
         size={13}
-        color="rgba(255,255,255,0.7)"
+        color="rgba(255,255,255,0.75)"
         style={{ marginLeft: 4 }}
       />
     );
   };
 
-  const renderMessage = ({ item }) => {
-    const isMe = item.sender?._id === currentUser?._id || item.sender === currentUser?._id;
+  const getRoleSubtitle = () => {
+    if (isPeerTyping) return 'typing...';
+    if (recipientRole === 'POLICE_ADMIN') return 'Police Dispatch Responder';
+    if (recipientRole === 'MODERATOR') return 'Community Moderator';
+    if (recipientVerification === 'VERIFIED') return 'Verified Neighbor';
+    return 'SafeCircle Member';
+  };
+
+  const formatBubbleTime = (ts) => {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return formatDate(ts);
+    }
+  };
+
+  const renderMessage = ({ item, index }) => {
+    const senderId = String(item.sender?._id || item.sender || '');
+    const myId = String(currentUser?._id || '');
+    const isMe = Boolean(myId && senderId === myId);
+    const prevSender = String(messages[index - 1]?.sender?._id || messages[index - 1]?.sender || '');
+    const nextSender = String(messages[index + 1]?.sender?._id || messages[index + 1]?.sender || '');
+    const isSamePrev = Boolean(index > 0 && prevSender === senderId);
+    const isSameNext = Boolean(index < messages.length - 1 && nextSender === senderId);
     const urlMatch = item.text?.match(/https?:\/\/[^\s]+/);
+    const timeLabel = formatBubbleTime(item.createdAt);
+
+    const bubbleRadiusStyle = isMe
+      ? {
+          borderTopLeftRadius: 20,
+          borderTopRightRadius: isSamePrev ? 8 : 20,
+          borderBottomLeftRadius: 20,
+          borderBottomRightRadius: isSameNext ? 8 : 6
+        }
+      : {
+          borderTopLeftRadius: isSamePrev ? 8 : 20,
+          borderTopRightRadius: 20,
+          borderBottomLeftRadius: isSameNext ? 8 : 6,
+          borderBottomRightRadius: 20
+        };
+
+    const bubbleInner = (
+      <>
+        <Text style={[styles.messageText, { color: isMe ? '#FFFFFF' : colors.textPrimary }]}>
+          {item.text}
+        </Text>
+
+        {urlMatch && (
+          <TouchableOpacity
+            style={[
+              styles.mapLinkPill,
+              { backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : colors.primaryLight }
+            ]}
+            onPress={() => Linking.openURL(urlMatch[0]).catch(() => {})}
+          >
+            <Ionicons name="map-outline" size={13} color={isMe ? '#FFFFFF' : colors.primary} style={{ marginRight: 5 }} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: isMe ? '#FFFFFF' : colors.primary }}>
+              Open Location in Maps ›
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        <View style={styles.bubbleFooter}>
+          <Text style={[styles.timeText, { color: isMe ? 'rgba(255,255,255,0.8)' : colors.textMuted }]}>
+            {timeLabel}
+          </Text>
+          {renderStatusCheckmarks(item, isMe)}
+        </View>
+      </>
+    );
 
     return (
-      <View style={[styles.messageRow, isMe ? styles.selfRow : styles.peerRow]}>
-        <View
-          style={[
-            styles.bubble,
-            isMe
-              ? [styles.selfBubble, { backgroundColor: colors.primary }]
-              : [
-                  styles.peerBubble,
-                  { backgroundColor: colors.surfaceElevated || colors.surface, borderColor: colors.border }
-                ]
-          ]}
-        >
-          <Text style={[styles.messageText, { color: isMe ? '#FFFFFF' : colors.textPrimary }]}>
-            {item.text}
-          </Text>
-
-          {urlMatch && (
-            <TouchableOpacity
-              style={[
-                styles.mapLinkPill,
-                { backgroundColor: isMe ? 'rgba(255,255,255,0.18)' : colors.primaryLight }
-              ]}
-              onPress={() => Linking.openURL(urlMatch[0]).catch(() => {})}
-            >
-              <Ionicons name="map-outline" size={13} color={isMe ? '#FFFFFF' : colors.primary} style={{ marginRight: 5 }} />
-              <Text style={{ fontSize: 12, fontWeight: '700', color: isMe ? '#FFFFFF' : colors.primary }}>
-                Open Location in Maps ›
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          <View style={styles.bubbleFooter}>
-            <Text style={[styles.timeText, { color: isMe ? 'rgba(255,255,255,0.78)' : colors.textMuted }]}>
-              {formatDate(item.createdAt)}
-            </Text>
-            {renderStatusCheckmarks(item, isMe)}
+      <View
+        style={[
+          styles.messageRow,
+          isMe ? styles.selfRow : styles.peerRow,
+          { marginTop: isSamePrev ? 2 : 10, marginBottom: 1 }
+        ]}
+      >
+        {isMe ? (
+          <LinearGradient
+            colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.bubble, bubbleRadiusStyle]}
+          >
+            {bubbleInner}
+          </LinearGradient>
+        ) : (
+          <View
+            style={[
+              styles.bubble,
+              bubbleRadiusStyle,
+              {
+                backgroundColor: colors.surfaceElevated || colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1
+              }
+            ]}
+          >
+            {bubbleInner}
           </View>
-        </View>
+        )}
       </View>
     );
   };
@@ -258,8 +319,12 @@ export const DirectChatScreen = ({ navigation, route }) => {
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         {/* Header Bar */}
         <View style={[styles.headerBar, { backgroundColor: colors.tabBarBg, borderBottomColor: colors.border }]}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          <TouchableOpacity
+            style={[styles.circleActionBtn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}
+            onPress={() => navigation.goBack()}
+            accessibilityLabel="Back"
+          >
+            <Ionicons name="arrow-back" size={19} color={colors.textPrimary} />
           </TouchableOpacity>
 
           <LinearGradient colors={colors.gradientPrimary || ['#F46484', '#C81938']} style={styles.headerAvatar}>
@@ -270,20 +335,37 @@ export const DirectChatScreen = ({ navigation, route }) => {
 
           <View style={styles.headerTitleBox}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '700' }]} numberOfLines={1}>
+              <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '800', fontSize: 16 }]} numberOfLines={1}>
                 {recipientName}
               </Text>
               {recipientVerification === 'VERIFIED' && (
-                <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
+                <Ionicons name="checkmark-circle" size={15} color={colors.success} style={{ marginLeft: 5 }} />
               )}
             </View>
-            <Text style={[typography.caption, { color: isPeerTyping ? colors.primary : colors.textSecondary }]}>
-              {isPeerTyping ? 'typing...' : recipientRole.replace('_', ' ')}
+            <Text
+              style={[
+                typography.caption,
+                {
+                  color: isPeerTyping
+                    ? colors.primary
+                    : recipientRole === 'POLICE_ADMIN'
+                    ? colors.info
+                    : colors.textSecondary,
+                  fontWeight: '600',
+                  marginTop: 1
+                }
+              ]}
+            >
+              {getRoleSubtitle()}
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.menuBtn} onPress={() => setMenuVisible(true)}>
-            <Ionicons name="ellipsis-vertical" size={20} color={colors.textPrimary} />
+          <TouchableOpacity
+            style={[styles.circleActionBtn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}
+            onPress={() => setMenuVisible(true)}
+            accessibilityLabel="Chat options"
+          >
+            <Ionicons name="ellipsis-vertical" size={18} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -302,6 +384,16 @@ export const DirectChatScreen = ({ navigation, route }) => {
               renderItem={renderMessage}
               contentContainerStyle={[styles.listContent, messages.length === 0 && { flexGrow: 1, justifyContent: 'center' }]}
               onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+              ListHeaderComponent={
+                messages.length > 0 ? (
+                  <View style={[styles.securityBanner, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border }]}>
+                    <Ionicons name="lock-closed" size={12} color={colors.primary} style={{ marginRight: 6 }} />
+                    <Text style={{ fontSize: 11, color: colors.textSecondary, fontWeight: '600' }}>
+                      Private SafeCircle Chat • Share GPS pin anytime
+                    </Text>
+                  </View>
+                ) : null
+              }
               ListEmptyComponent={
                 <EmptyState
                   icon="🔒"
@@ -320,10 +412,10 @@ export const DirectChatScreen = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Sleek Composer */}
+          {/* Sleek Floating Pill Composer */}
           <View style={[styles.composerBox, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
             <TouchableOpacity
-              style={[styles.attachBtn, { backgroundColor: colors.primaryLight }]}
+              style={[styles.attachBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary + '33', borderWidth: 1 }]}
               onPress={handleShareLocationPin}
               accessibilityLabel="Share live GPS pin"
             >
@@ -339,7 +431,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
                   borderColor: colors.border
                 }
               ]}
-              placeholder="Type a secure message..."
+              placeholder="Message..."
               placeholderTextColor={colors.textMuted}
               value={inputText}
               onChangeText={handleInputChange}
@@ -348,19 +440,24 @@ export const DirectChatScreen = ({ navigation, route }) => {
             />
 
             <TouchableOpacity
-              style={[
-                styles.sendBtn,
-                { backgroundColor: inputText.trim() ? colors.primary : colors.surfaceSecondary }
-              ]}
               onPress={handleSend}
               disabled={!inputText.trim() || sending}
               accessibilityLabel="Send message"
             >
-              <Ionicons
-                name="send"
-                size={16}
-                color={inputText.trim() ? '#FFFFFF' : colors.textMuted}
-              />
+              {inputText.trim() ? (
+                <LinearGradient
+                  colors={colors.gradientPrimary || ['#F46484', '#C81938']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.sendBtn}
+                >
+                  <Ionicons name="send" size={16} color="#FFFFFF" />
+                </LinearGradient>
+              ) : (
+                <View style={[styles.sendBtn, { backgroundColor: colors.surfaceSecondary, borderColor: colors.border, borderWidth: 1 }]}>
+                  <Ionicons name="send" size={16} color={colors.textMuted} />
+                </View>
+              )}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -398,30 +495,50 @@ const styles = StyleSheet.create({
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1
   },
-  backBtn: { padding: 6, marginRight: 6 },
+  circleActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   headerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 10,
     marginRight: 10
   },
-  headerAvatarText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  headerTitleBox: { flex: 1 },
-  menuBtn: { padding: 6 },
-  listContent: { padding: 14, paddingBottom: 20 },
-  messageRow: { marginVertical: 4, flexDirection: 'row' },
+  headerAvatarText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  headerTitleBox: { flex: 1, marginRight: 8 },
+  listContent: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 18 },
+  securityBanner: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 14
+  },
+  messageRow: { flexDirection: 'row' },
   selfRow: { justifyContent: 'flex-end' },
   peerRow: { justifyContent: 'flex-start' },
-  bubble: { maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
-  selfBubble: { borderBottomRightRadius: 4 },
-  peerBubble: { borderBottomLeftRadius: 4, borderWidth: 1 },
-  messageText: { fontSize: 14, lineHeight: 20 },
+  bubble: {
+    maxWidth: '78%',
+    minWidth: 72,
+    paddingHorizontal: 14,
+    paddingVertical: 9
+  },
+  messageText: { fontSize: 15, lineHeight: 21 },
   mapLinkPill: {
     marginTop: 7,
     paddingVertical: 6,
@@ -434,21 +551,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginTop: 5
+    marginTop: 3
   },
-  timeText: { fontSize: 10 },
+  timeText: { fontSize: 10, fontWeight: '500' },
   typingBox: { paddingHorizontal: 16, paddingVertical: 4 },
   composerBox: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderTopWidth: 1
   },
   attachBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8
@@ -459,9 +576,9 @@ const styles = StyleSheet.create({
     maxHeight: 110,
     borderWidth: 1,
     borderRadius: 22,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    fontSize: 14
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    fontSize: 15
   },
   sendBtn: {
     width: 40,
