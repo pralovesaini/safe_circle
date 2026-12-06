@@ -151,23 +151,19 @@ export const ConversationsListScreen = ({ navigation }) => {
   };
 
   const renderRequestItem = ({ item }) => {
-    const requester = item.requester || {};
+    const isOutgoing = item._direction === 'OUTGOING';
+    const peerUser = (isOutgoing ? item.recipient : item.requester) || {};
     const isBusy = processingRequestId === item._id;
     return (
-      <View
-        style={[
-          styles.requestCard,
-          { backgroundColor: colors.surface, borderColor: colors.border }
-        ]}
-      >
+      <AppCard style={[styles.requestCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() =>
             navigation.navigate('DirectChat', {
-              recipientId: requester._id,
-              recipientName: requester.fullName || 'Neighbor',
-              recipientRole: requester.role || 'CITIZEN',
-              recipientVerification: requester.verificationStatus || 'UNVERIFIED'
+              recipientId: peerUser._id,
+              recipientName: peerUser.fullName || 'Neighbor',
+              recipientRole: peerUser.role || 'CITIZEN',
+              recipientVerification: peerUser.verificationStatus || 'UNVERIFIED'
             })
           }
           style={{ flexDirection: 'row', alignItems: 'center' }}
@@ -177,61 +173,96 @@ export const ConversationsListScreen = ({ navigation }) => {
             style={styles.onlineAvatar}
           >
             <Text style={styles.onlineAvatarText}>
-              {requester.fullName ? requester.fullName[0].toUpperCase() : '?'}
+              {peerUser.fullName ? peerUser.fullName[0].toUpperCase() : '?'}
             </Text>
           </LinearGradient>
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={[typography.subtitle, { color: colors.textPrimary }]} numberOfLines={1}>
-                {requester.fullName || 'SafeCircle Member'}
-              </Text>
-              {requester.verificationStatus === 'VERIFIED' && (
-                <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
-              )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                <Text style={[typography.subtitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {peerUser.fullName || 'SafeCircle Member'}
+                </Text>
+                {peerUser.verificationStatus === 'VERIFIED' && (
+                  <Ionicons name="checkmark-circle" size={14} color={colors.success} style={{ marginLeft: 5 }} />
+                )}
+              </View>
+              <View
+                style={[
+                  styles.reqDirectionPill,
+                  { backgroundColor: isOutgoing ? colors.warningBg : colors.primaryLight }
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    color: isOutgoing ? colors.warning : colors.primary,
+                    fontWeight: '700'
+                  }}
+                >
+                  {isOutgoing ? 'Sent • Pending' : 'Incoming'}
+                </Text>
+              </View>
             </View>
-            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]} numberOfLines={2}>
-              {item.introMessage ? `"${item.introMessage}"` : 'Wants to send you a direct message'}
+            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 3 }]} numberOfLines={2}>
+              {item.introMessage
+                ? `"${item.introMessage}"`
+                : isOutgoing
+                ? 'Waiting for acceptance before messaging'
+                : 'Wants to send you a direct message'}
             </Text>
           </View>
         </TouchableOpacity>
 
-        <View style={styles.requestActionsRow}>
-          <TouchableOpacity
-            disabled={isBusy}
-            onPress={() => handleRejectRequest(item)}
-            style={[styles.requestDeclineBtn, { borderColor: colors.border, backgroundColor: colors.surfaceHighlight || '#F9FAFB' }]}
-          >
-            <Text style={[typography.buttonSmall, { color: colors.textSecondary }]}>
-              Decline
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            disabled={isBusy}
-            onPress={() => handleAcceptRequest(item)}
-            style={styles.requestAcceptBtn}
-          >
-            <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
-              {isBusy ? 'Saving...' : 'Accept'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+        {!isOutgoing && (
+          <View style={styles.requestActionsRow}>
+            <TouchableOpacity
+              disabled={isBusy}
+              onPress={() => handleRejectRequest(item)}
+              style={[
+                styles.requestDeclineBtn,
+                { borderColor: colors.border, backgroundColor: colors.surfaceSecondary }
+              ]}
+            >
+              <Text style={[typography.buttonSmall, { color: colors.textSecondary }]}>
+                Decline
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              disabled={isBusy}
+              onPress={() => handleAcceptRequest(item)}
+              activeOpacity={0.85}
+              style={{ flex: 1 }}
+            >
+              <LinearGradient
+                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.requestAcceptBtn}
+              >
+                <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+                  {isBusy ? 'Saving...' : 'Accept'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        )}
+      </AppCard>
     );
   };
 
   const renderRequestsEmpty = () => (
-    <View style={{ paddingHorizontal: 14, paddingTop: 18 }}>
-      <AppCard style={styles.noOnlineCard}>
+    <View style={{ paddingTop: 12 }}>
+      <AppCard style={[styles.noOnlineCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name="mail-open-outline" size={22} color={colors.textMuted} style={{ marginRight: 12 }} />
+          <View style={[styles.shortcutIconWrap, { backgroundColor: colors.primaryLight, marginRight: 12 }]}>
+            <Ionicons name="mail-open-outline" size={18} color={colors.primary} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
               No Pending Message Requests
             </Text>
             <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-              {outgoingRequests.length > 0
-                ? `You have ${outgoingRequests.length} sent request${outgoingRequests.length > 1 ? 's' : ''} awaiting approval.`
-                : 'New direct chat requests from members appear here for your approval.'}
+              New incoming or sent chat requests appear here cleanly.
             </Text>
           </View>
         </View>
@@ -331,8 +362,8 @@ export const ConversationsListScreen = ({ navigation }) => {
                     <Ionicons name="ribbon" size={14} color={colors.warning} style={{ marginLeft: 4 }} />
                   )}
                   {!isFriend && (
-                    <View style={styles.unfriendedPill}>
-                      <Text style={styles.unfriendedPillText}>Unfriended</Text>
+                    <View style={[styles.unfriendedPill, { backgroundColor: colors.warningBg }]}>
+                      <Text style={[styles.unfriendedPillText, { color: colors.warning }]}>Unfriended</Text>
                     </View>
                   )}
                 </View>
@@ -580,38 +611,79 @@ export const ConversationsListScreen = ({ navigation }) => {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.dmSegmentRow}>
+          <View
+            style={[
+              styles.dmSegmentRow,
+              {
+                backgroundColor: colors.surfaceSecondary,
+                borderColor: colors.border
+              }
+            ]}
+          >
             <TouchableOpacity
               onPress={() => setActiveDmTab('CHATS')}
-              style={[styles.dmSegmentBtn, activeDmTab === 'CHATS' && styles.dmSegmentActive]}
+              activeOpacity={0.85}
+              style={{ flex: 1 }}
             >
-              <Text
-                style={[
-                  typography.buttonSmall,
-                  { color: activeDmTab === 'CHATS' ? '#CA2851' : colors.textSecondary }
-                ]}
-              >
-                Chats ({conversations.length})
-              </Text>
+              {activeDmTab === 'CHATS' ? (
+                <LinearGradient
+                  colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.dmSegmentBtn}
+                >
+                  <Ionicons name="chatbubbles-outline" size={14} color="#FFFFFF" />
+                  <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+                    Chats ({conversations.length})
+                  </Text>
+                </LinearGradient>
+              ) : (
+                <View style={styles.dmSegmentBtn}>
+                  <Ionicons name="chatbubbles-outline" size={14} color={colors.textSecondary} />
+                  <Text style={[typography.buttonSmall, { color: colors.textSecondary }]}>
+                    Chats ({conversations.length})
+                  </Text>
+                </View>
+              )}
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => setActiveDmTab('REQUESTS')}
-              style={[styles.dmSegmentBtn, activeDmTab === 'REQUESTS' && styles.dmSegmentActive]}
+              activeOpacity={0.85}
+              style={{ flex: 1 }}
             >
-              <Text
-                style={[
-                  typography.buttonSmall,
-                  { color: activeDmTab === 'REQUESTS' ? '#CA2851' : colors.textSecondary }
-                ]}
-              >
-                Requests
-              </Text>
-              {incomingRequests.length > 0 && (
-                <View style={styles.dmSegmentBadge}>
-                  <Text style={[typography.label, { color: '#FFFFFF', fontSize: 11 }]}>
-                    {incomingRequests.length}
+              {activeDmTab === 'REQUESTS' ? (
+                <LinearGradient
+                  colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.dmSegmentBtn}
+                >
+                  <Ionicons name="person-add-outline" size={14} color="#FFFFFF" />
+                  <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+                    Requests
                   </Text>
+                  {incomingRequests.length > 0 && (
+                    <View style={[styles.dmSegmentBadge, { backgroundColor: 'rgba(255,255,255,0.28)' }]}>
+                      <Text style={[typography.label, { color: '#FFFFFF', fontSize: 11 }]}>
+                        {incomingRequests.length}
+                      </Text>
+                    </View>
+                  )}
+                </LinearGradient>
+              ) : (
+                <View style={styles.dmSegmentBtn}>
+                  <Ionicons name="person-add-outline" size={14} color={colors.textSecondary} />
+                  <Text style={[typography.buttonSmall, { color: colors.textSecondary }]}>
+                    Requests
+                  </Text>
+                  {incomingRequests.length > 0 && (
+                    <View style={[styles.dmSegmentBadge, { backgroundColor: colors.primary }]}>
+                      <Text style={[typography.label, { color: '#FFFFFF', fontSize: 11 }]}>
+                        {incomingRequests.length}
+                      </Text>
+                    </View>
+                  )}
                 </View>
               )}
             </TouchableOpacity>
@@ -622,8 +694,11 @@ export const ConversationsListScreen = ({ navigation }) => {
           <LoadingIndicator message="Loading direct chats & online members..." />
         ) : activeDmTab === 'REQUESTS' ? (
           <FlatList
-            data={incomingRequests}
-            keyExtractor={(item) => item._id}
+            data={[
+              ...incomingRequests.map((r) => ({ ...r, _direction: 'INCOMING' })),
+              ...outgoingRequests.map((r) => ({ ...r, _direction: 'OUTGOING' }))
+            ]}
+            keyExtractor={(item) => `${item._direction}-${item._id}`}
             renderItem={renderRequestItem}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -801,32 +876,22 @@ const styles = StyleSheet.create({
   },
   dmSegmentRow: {
     flexDirection: 'row',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1,
     padding: 4,
-    marginBottom: 12,
+    marginBottom: 8,
     gap: 6
   },
   dmSegmentBtn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 10,
-    borderRadius: 9,
+    borderRadius: 10,
     gap: 6
   },
-  dmSegmentActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2
-  },
   dmSegmentBadge: {
-    backgroundColor: '#CA2851',
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -840,6 +905,11 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10
   },
+  reqDirectionPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8
+  },
   requestActionsRow: {
     flexDirection: 'row',
     gap: 10,
@@ -847,17 +917,15 @@ const styles = StyleSheet.create({
   },
   requestDeclineBtn: {
     flex: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    paddingVertical: 9,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center'
   },
   requestAcceptBtn: {
-    flex: 1,
-    borderRadius: 10,
-    backgroundColor: '#CA2851',
-    paddingVertical: 9,
+    borderRadius: 12,
+    paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -865,12 +933,10 @@ const styles = StyleSheet.create({
     marginLeft: 6,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: '#FEF3C7'
+    borderRadius: 8
   },
   unfriendedPillText: {
     fontSize: 10,
-    color: '#B45309',
     fontWeight: '700'
   },
   unfriendBtn: {

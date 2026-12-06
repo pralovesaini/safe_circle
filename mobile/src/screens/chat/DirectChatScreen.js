@@ -455,7 +455,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
             style={[styles.editedToggleBtn, { alignSelf: isMe ? 'flex-end' : 'flex-start' }]}
             accessibilityLabel={isExpanded ? 'Hide edits' : 'Edited'}
           >
-            <Text style={styles.editedToggleText}>
+            <Text style={[styles.editedToggleText, { color: colors.primary }]}>
               {isExpanded ? 'Hide edits' : 'Edited'}
             </Text>
           </TouchableOpacity>
@@ -622,9 +622,9 @@ export const DirectChatScreen = ({ navigation, route }) => {
           )}
 
           {editingMsg && (
-            <View style={[styles.editingBanner, { backgroundColor: colors.surfaceHighlight || '#FFF1F2', borderTopColor: colors.border }]}>
+            <View style={[styles.editingBanner, { backgroundColor: colors.primaryLight, borderTopColor: colors.border }]}>
               <View style={{ flex: 1, marginRight: 10 }}>
-                <Text style={[typography.label, { color: '#CA2851', fontSize: 11 }]}>
+                <Text style={[typography.label, { color: colors.primary, fontSize: 11 }]}>
                   Editing message (within 24h)
                 </Text>
                 <Text style={[typography.caption, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -637,7 +637,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
                   setInputText('');
                 }}
               >
-                <Ionicons name="close-circle" size={20} color="#CA2851" />
+                <Ionicons name="close-circle" size={20} color={colors.primary} />
               </TouchableOpacity>
             </View>
           )}
@@ -682,7 +682,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
                   <TouchableOpacity
                     disabled={submittingRequest}
                     onPress={handleSendChatRequest}
-                    style={styles.requestPrimaryBtn}
+                    style={[styles.requestPrimaryBtn, { backgroundColor: colors.primary }]}
                   >
                     <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
                       {submittingRequest ? 'Sending Request...' : 'Send Friend Request'}
@@ -714,7 +714,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
                     <TouchableOpacity
                       disabled={submittingRequest}
                       onPress={() => handleRespondToRequest(true)}
-                      style={styles.requestApproveBtn}
+                      style={[styles.requestApproveBtn, { backgroundColor: colors.primary }]}
                     >
                       <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
                         {submittingRequest ? 'Accepting...' : 'Accept'}
@@ -782,10 +782,10 @@ export const DirectChatScreen = ({ navigation, route }) => {
                   onChangeText={setRequestIntro}
                   maxLength={300}
                 />
-                <TouchableOpacity
+                  <TouchableOpacity
                   disabled={submittingRequest}
                   onPress={handleSendChatRequest}
-                  style={styles.requestPrimaryBtn}
+                  style={[styles.requestPrimaryBtn, { backgroundColor: colors.primary }]}
                 >
                   <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
                     {submittingRequest ? 'Sending Request...' : 'Send Chat Request'}
@@ -857,8 +857,8 @@ export const DirectChatScreen = ({ navigation, route }) => {
                     setInputText(target?.text || '');
                   }}
                 >
-                  <Ionicons name="create-outline" size={18} color="#CA2851" style={{ marginRight: 10 }} />
-                  <Text style={[styles.menuText, { color: '#CA2851' }]}>Edit Message</Text>
+                  <Ionicons name="create-outline" size={18} color={colors.primary} style={{ marginRight: 10 }} />
+                  <Text style={[styles.menuText, { color: colors.primary }]}>Edit Message</Text>
                 </TouchableOpacity>
               ) : (
                 <View style={[styles.menuItem, { borderBottomColor: colors.divider }]}>
@@ -890,8 +890,8 @@ export const DirectChatScreen = ({ navigation, route }) => {
                   style={[styles.menuItem, { borderBottomColor: colors.divider }]}
                   onPress={handleUnfriendUser}
                 >
-                  <Ionicons name="person-remove-outline" size={18} color="#D97706" style={{ marginRight: 10 }} />
-                  <Text style={[styles.menuText, { color: '#D97706' }]}>Unfriend {recipientName}</Text>
+                  <Ionicons name="person-remove-outline" size={18} color={colors.warning} style={{ marginRight: 10 }} />
+                  <Text style={[styles.menuText, { color: colors.warning }]}>Unfriend {recipientName}</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
