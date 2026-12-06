@@ -15,6 +15,10 @@ import {
   dismissLiveBanner,
   markNotificationReadThunk
 } from '../redux/slices/notificationsSlice.js';
+import {
+  fetchDirectConversations,
+  directMessageReceived
+} from '../redux/slices/chatSlice.js';
 import { upsertReport } from '../redux/slices/reportsSlice.js';
 
 export const GlobalNotificationBridge = () => {
@@ -67,6 +71,7 @@ export const GlobalNotificationBridge = () => {
 
     notificationService.requestPermissionIfNeeded();
     dispatch(fetchNotifications({ locality: localityId }));
+    dispatch(fetchDirectConversations());
 
     chatSocket.connect();
 
@@ -82,6 +87,22 @@ export const GlobalNotificationBridge = () => {
       if (payload.type === 'BULLETIN' && localityId) {
         dispatch(fetchNotices({ locality: localityId }));
       }
+      if (payload.type === 'MESSAGE') {
+        dispatch(fetchDirectConversations());
+      }
+    });
+
+    const unsubDirectMsg = chatSocket.on('receive_direct_message', (msg) => {
+      dispatch(directMessageReceived({ message: msg, currentUserId: user._id }));
+      dispatch(fetchDirectConversations());
+    });
+
+    const unsubDirectSent = chatSocket.on('direct_message_sent', () => {
+      dispatch(fetchDirectConversations());
+    });
+
+    const unsubDirectRead = chatSocket.on('direct_messages_read', () => {
+      dispatch(fetchDirectConversations());
     });
 
     const unsubReport = chatSocket.on('report_status_updated', (payload) => {
@@ -93,6 +114,7 @@ export const GlobalNotificationBridge = () => {
     // Periodic silent sync every 30s in case socket reconnected while idle
     const poll = setInterval(() => {
       dispatch(fetchNotifications({ locality: localityId }));
+      dispatch(fetchDirectConversations());
     }, 30000);
 
     let responseSub = null;
@@ -105,6 +127,9 @@ export const GlobalNotificationBridge = () => {
 
     return () => {
       unsubNotif();
+      unsubDirectMsg();
+      unsubDirectSent();
+      unsubDirectRead();
       unsubReport();
       clearInterval(poll);
       if (responseSub) responseSub.remove();

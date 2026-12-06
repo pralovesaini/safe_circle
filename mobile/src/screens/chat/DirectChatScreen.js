@@ -15,18 +15,20 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
 import { LoadingIndicator } from '../../components/LoadingIndicator.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import chatApi from '../../services/chatApi.js';
 import chatSocket from '../../services/chatSocket.js';
+import { directConversationRead, fetchDirectConversations } from '../../redux/slices/chatSlice.js';
 import { locationService } from '../../services/locationService.js';
 import { formatDate } from '../../utils/formatters.js';
 
 export const DirectChatScreen = ({ navigation, route }) => {
   const { colors, typography } = useTheme();
+  const dispatch = useDispatch();
   const currentUser = useSelector((state) => state.auth.user);
 
   const {
@@ -52,7 +54,10 @@ export const DirectChatScreen = ({ navigation, route }) => {
       const res = await chatApi.getDirectMessages(recipientId, { limit: 50 });
       const data = res?.data?.data || res?.data || res;
       setMessages(Array.isArray(data?.messages) ? data.messages : []);
+      dispatch(directConversationRead(recipientId));
       chatSocket.markDirectRead(recipientId);
+      chatApi.markDirectMessagesRead(recipientId).catch(() => {});
+      dispatch(fetchDirectConversations());
     } catch (err) {
       console.warn('[DirectChatScreen] Fetch error:', err);
     } finally {
@@ -71,7 +76,9 @@ export const DirectChatScreen = ({ navigation, route }) => {
         (newMsg.sender === recipientId && newMsg.recipient === currentUser?._id)
       ) {
         setMessages((prev) => (prev.some((m) => m._id === newMsg._id) ? prev : [...prev, newMsg]));
+        dispatch(directConversationRead(recipientId));
         chatSocket.markDirectRead(recipientId);
+        chatApi.markDirectMessagesRead(recipientId).catch(() => {});
       }
     });
 

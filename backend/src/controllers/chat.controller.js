@@ -340,6 +340,7 @@ export const getDirectConversations = async (req, res, next) => {
         conversationMap.set(convId, {
           conversationId: convId,
           otherUser,
+          user: otherUser,
           lastMessage: {
             id: msg._id,
             text: msg.text,
@@ -362,12 +363,16 @@ export const getDirectConversations = async (req, res, next) => {
     }
 
     const conversations = Array.from(conversationMap.values());
+    const unreadUsersCount = conversations.filter((c) => c.unreadCount > 0).length;
+    const totalUnreadMessages = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
     res.status(200).json({
       success: true,
       data: {
         conversations,
-        total: conversations.length
+        total: conversations.length,
+        unreadUsersCount,
+        totalUnreadMessages
       }
     });
   } catch (error) {
@@ -425,11 +430,14 @@ export const getDirectMessages = async (req, res, next) => {
     // Notify other user via socket of read receipt
     const io = getIO();
     if (io) {
-      io.to(`user:${recipientId}`).emit('direct_messages_read', {
+      const readPayload = {
         conversationId: convId,
         readBy: userId,
+        peerId: recipientId,
         readAt: new Date()
-      });
+      };
+      io.to(`user:${recipientId}`).emit('direct_messages_read', readPayload);
+      io.to(`user:${userId}`).emit('direct_messages_read', readPayload);
     }
 
     res.status(200).json({
@@ -515,6 +523,24 @@ export const sendDirectMessage = async (req, res, next) => {
       io.to(`user:${sender._id}`).emit('direct_message_sent', populated);
     }
 
+    try {
+      const { notificationService } = await import('../services/notification.service.js');
+      notificationService.createAndEmit({
+        recipient: recipientId,
+        actor: sender._id,
+        type: 'MESSAGE',
+        priority: 'NORMAL',
+        title: `New message from ${sender.fullName || 'Neighbor'}`,
+        body: text.trim().slice(0, 140),
+        data: {
+          senderId: String(sender._id),
+          senderName: sender.fullName,
+          senderRole: sender.role,
+          senderVerification: sender.verificationStatus
+        }
+      });
+    } catch (e) {}
+
     res.status(201).json({
       success: true,
       message: 'Direct message sent successfully.',
@@ -550,11 +576,14 @@ export const markDirectMessagesRead = async (req, res, next) => {
 
     const io = getIO();
     if (io) {
-      io.to(`user:${recipientId}`).emit('direct_messages_read', {
+      const readPayload = {
         conversationId: convId,
         readBy: userId,
+        peerId: recipientId,
         readAt: new Date()
-      });
+      };
+      io.to(`user:${recipientId}`).emit('direct_messages_read', readPayload);
+      io.to(`user:${userId}`).emit('direct_messages_read', readPayload);
     }
 
     res.status(200).json({

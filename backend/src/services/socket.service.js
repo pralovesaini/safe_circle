@@ -474,11 +474,14 @@ export const initSocketServer = (httpServer) => {
           }
         );
 
-        io.to(`user:${senderId}`).emit('direct_messages_read', {
+        const readPayload = {
           conversationId: convId,
           readBy: user._id,
+          peerId: senderId,
           readAt: new Date()
-        });
+        };
+        io.to(`user:${senderId}`).emit('direct_messages_read', readPayload);
+        io.to(`user:${user._id}`).emit('direct_messages_read', readPayload);
 
         callback({ success: true });
       } catch (err) {

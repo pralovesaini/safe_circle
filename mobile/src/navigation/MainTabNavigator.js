@@ -1,8 +1,9 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View } from 'react-native';
+import { View, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useSelector } from 'react-redux';
 import HomeStackNavigator from './HomeStackNavigator.js';
 import ReportsStackNavigator from './ReportsStackNavigator.js';
 import CommunityStackNavigator from './CommunityStackNavigator.js';
@@ -18,10 +19,35 @@ export const MainTabNavigator = () => {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
+  const unreadChatUsersCount = useSelector((state) => state.chat.unreadChatUsersCount || 0);
 
-  const renderIcon = (focused, activeName, inactiveName, color, size = 21) => (
+  const renderIcon = (focused, activeName, inactiveName, color, size = 21, badgeCount = 0) => (
     <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={focused ? activeName : inactiveName} size={size} color={color} />
+      <View style={{ position: 'relative' }}>
+        <Ionicons name={focused ? activeName : inactiveName} size={size} color={color} />
+        {badgeCount > 0 && (
+          <View
+            style={{
+              position: 'absolute',
+              top: -5,
+              right: -10,
+              minWidth: 18,
+              height: 18,
+              borderRadius: 9,
+              backgroundColor: '#EF4444',
+              borderWidth: 1.5,
+              borderColor: colors.tabBarBg || '#14080E',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: 4
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', includeFontPadding: false }}>
+              {badgeCount > 99 ? '99+' : String(badgeCount)}
+            </Text>
+          </View>
+        )}
+      </View>
       {focused && (
         <View
           style={{
@@ -100,7 +126,14 @@ export const MainTabNavigator = () => {
         options={{
           tabBarLabel: 'Chat',
           tabBarIcon: ({ focused, color }) =>
-            renderIcon(focused, 'chatbubble-ellipses', 'chatbubble-ellipses-outline', color)
+            renderIcon(
+              focused,
+              'chatbubble-ellipses',
+              'chatbubble-ellipses-outline',
+              color,
+              21,
+              unreadChatUsersCount
+            )
         }}
       />
       <Tab.Screen

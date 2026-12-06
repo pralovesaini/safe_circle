@@ -9,7 +9,7 @@ import {
   RefreshControl
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
@@ -17,11 +17,14 @@ import { AppCard } from '../../components/AppCard.js';
 import { LoadingIndicator } from '../../components/LoadingIndicator.js';
 import chatApi from '../../services/chatApi.js';
 import chatSocket from '../../services/chatSocket.js';
+import { fetchDirectConversations } from '../../redux/slices/chatSlice.js';
 import { formatDate } from '../../utils/formatters.js';
 
 export const ConversationsListScreen = ({ navigation }) => {
   const { colors, typography } = useTheme();
+  const dispatch = useDispatch();
   const currentUser = useSelector((state) => state.auth.user);
+  const unreadChatUsersCount = useSelector((state) => state.chat.unreadChatUsersCount || 0);
   const currentLocality = useSelector(
     (state) => state.locality.currentLocality || state.locality.selectedLocality || state.auth.user?.locality
   );
@@ -42,6 +45,7 @@ export const ConversationsListScreen = ({ navigation }) => {
 
       const convData = convRes?.data?.data || convRes?.data || convRes;
       setConversations(Array.isArray(convData?.conversations) ? convData.conversations : []);
+      dispatch(fetchDirectConversations());
 
       const memData = membersRes?.data?.data || membersRes?.data || membersRes;
       const allMembers = Array.isArray(memData?.members) ? memData.members : [];
@@ -109,7 +113,7 @@ export const ConversationsListScreen = ({ navigation }) => {
   };
 
   const renderConversationItem = ({ item }) => {
-    const peer = item.user;
+    const peer = item.otherUser || item.user;
     if (!peer) return null;
     const isUnread = item.unreadCount > 0;
 
@@ -180,7 +184,7 @@ export const ConversationsListScreen = ({ navigation }) => {
                 </Text>
 
                 {isUnread ? (
-                  <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}>
+                  <View style={[styles.unreadBadge, { backgroundColor: '#EF4444' }]}>
                     <Text style={styles.unreadBadgeText}>{item.unreadCount}</Text>
                   </View>
                 ) : (
@@ -375,7 +379,16 @@ export const ConversationsListScreen = ({ navigation }) => {
           </View>
 
           <View style={styles.sectionHeaderRow}>
-            <Text style={[typography.h3, { color: colors.textPrimary }]}>Direct Messages</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={[typography.h3, { color: colors.textPrimary }]}>Direct Messages</Text>
+              {unreadChatUsersCount > 0 && (
+                <View style={{ backgroundColor: '#EF4444', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                    {unreadChatUsersCount} New
+                  </Text>
+                </View>
+              )}
+            </View>
             <TouchableOpacity onPress={handleOpenMembersDirectory} style={styles.newChatPill}>
               <Ionicons name="add-circle-outline" size={16} color={colors.primary} style={{ marginRight: 4 }} />
               <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '700' }}>New Chat</Text>

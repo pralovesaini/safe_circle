@@ -2,6 +2,18 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import chatApi from '../../services/chatApi';
 import chatSocket from '../../services/chatSocket';
 
+export const fetchDirectConversations = createAsyncThunk(
+  'chat/fetchDirectConversations',
+  async (_, { rejectWithValue }) => {
+    try {
+      const res = await chatApi.getDirectConversations();
+      return res?.data?.data || res?.data || res;
+    } catch (error) {
+      return rejectWithValue(error.message || 'Failed to fetch direct conversations');
+    }
+  }
+);
+
 export const fetchGroupInfo = createAsyncThunk('chat/fetchGroupInfo', async (_, { rejectWithValue }) => {
   try {
     const res = await chatApi.getGroupInfo();
@@ -78,12 +90,20 @@ export const blockChatUser = createAsyncThunk('chat/blockChatUser', async (userI
 const initialState = {
   groupInfo: null,
   messages: [],
+  conversations: [],
+  unreadChatUsersCount: 0,
+  unreadChatMessagesCount: 0,
   activeMemberCount: 1,
   typingUsers: [], // Array of { userId, userName }
   isLoading: false,
   isSending: false,
   error: null,
   hasMore: false
+};
+
+const recomputeUnreadCounts = (state) => {
+  state.unreadChatUsersCount = state.conversations.filter((c) => (c.unreadCount || 0) > 0).length;
+  state.unreadChatMessagesCount = state.conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 };
 
 export const chatSlice = createSlice({
@@ -130,6 +150,64 @@ export const chatSlice = createSlice({
     },
     clearChatError: (state) => {
       state.error = null;
+    },
+    directMessageReceived: (state, action) => {
+      const { message, currentUserId } = action.payload || {};
+      if (!message) return;
+      const senderObj = message.sender;
+      const senderId = String(senderObj?._id || senderObj || '');
+      if (!senderId || (currentUserId && senderId === String(currentUserId))) return;
+
+      const convId = message.conversationId;
+      const existingIdx = state.conversations.findIndex(
+        (c) =>
+          (convId && c.conversationId === convId) ||
+          String(c.otherUser?._id || c.user?._id || '') === senderId
+      );
+
+      if (existingIdx >= 0) {
+        const existing = state.conversations[existingIdx];
+        const updated = {
+          ...existing,
+          lastMessage: {
+            id: message._id,
+            text: message.text,
+            senderId,
+            status: message.status,
+            createdAt: message.createdAt || new Date().toISOString()
+          },
+          unreadCount: (existing.unreadCount || 0) + 1
+        };
+        state.conversations.splice(existingIdx, 1);
+        state.conversations.unshift(updated);
+      } else {
+        state.conversations.unshift({
+          conversationId: convId || `${senderId}_${currentUserId || 'me'}`,
+          otherUser: typeof senderObj === 'object' ? senderObj : { _id: senderId, fullName: 'Neighbor' },
+          user: typeof senderObj === 'object' ? senderObj : { _id: senderId, fullName: 'Neighbor' },
+          lastMessage: {
+            id: message._id,
+            text: message.text,
+            senderId,
+            status: message.status,
+            createdAt: message.createdAt || new Date().toISOString()
+          },
+          unreadCount: 1
+        });
+      }
+      recomputeUnreadCounts(state);
+    },
+    directConversationRead: (state, action) => {
+      const peerId = String(action.payload || '');
+      if (!peerId) return;
+      state.conversations = state.conversations.map((c) => {
+        const otherId = String(c.otherUser?._id || c.user?._id || '');
+        if (otherId === peerId) {
+          return { ...c, unreadCount: 0 };
+        }
+        return c;
+      });
+      recomputeUnreadCounts(state);
     }
   },
   extraReducers: (builder) => {
@@ -190,6 +268,19 @@ export const chatSlice = createSlice({
           target.isDeleted = true;
           target.text = '[This message was removed]';
         }
+      })
+      // Direct conversations + unread chat user counters
+      .addCase(fetchDirectConversations.fulfilled, (state, action) => {
+        const list = Array.isArray(action.payload?.conversations) ? action.payload.conversations : [];
+        state.conversations = list;
+        state.unreadChatUsersCount =
+          typeof action.payload?.unreadUsersCount === 'number'
+            ? action.payload.unreadUsersCount
+            : list.filter((c) => (c.unreadCount || 0) > 0).length;
+        state.unreadChatMessagesCount =
+          typeof action.payload?.totalUnreadMessages === 'number'
+            ? action.payload.totalUnreadMessages
+            : list.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
       });
   }
 });
@@ -200,7 +291,9 @@ export const {
   typingReceived,
   messageDeletedReceived,
   announcementReceived,
-  clearChatError
+  clearChatError,
+  directMessageReceived,
+  directConversationRead
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

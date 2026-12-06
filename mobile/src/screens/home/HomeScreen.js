@@ -32,6 +32,7 @@ export const HomeScreen = ({ navigation }) => {
   const liveGpsLocation = useSelector((state) => state.locality.liveGpsLocation);
   const isSharingLocation = useSelector((state) => state.sos.isSharingLocation) || false;
   const { notices, unreadCount } = useSelector((state) => state.notifications);
+  const unreadChatUsersCount = useSelector((state) => state.chat.unreadChatUsersCount || 0);
   const { reports } = useSelector((state) => state.reports);
 
   const [detectingGps, setDetectingGps] = useState(false);
@@ -132,8 +133,11 @@ export const HomeScreen = ({ navigation }) => {
       id: 'chat',
       icon: 'chatbubbles',
       title: 'Ward Chat & Safety Notices',
+      badgeCount: unreadChatUsersCount,
       subtitle:
-        notices?.length > 0
+        unreadChatUsersCount > 0
+          ? `${unreadChatUsersCount} ${unreadChatUsersCount === 1 ? 'person' : 'people'} sent you unread messages`
+          : notices?.length > 0
           ? `${notices.length} active safety notice(s) in your area`
           : 'Connect directly with verified neighbors',
       onPress: () => navigation.navigate('CommunityTab')
@@ -378,6 +382,24 @@ export const HomeScreen = ({ navigation }) => {
                   {item.subtitle}
                 </Text>
               </View>
+              {item.badgeCount > 0 && (
+                <View
+                  style={{
+                    minWidth: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor: '#EF4444',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 6,
+                    marginRight: 6
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                    {item.badgeCount > 99 ? '99+' : String(item.badgeCount)}
+                  </Text>
+                </View>
+              )}
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           ))}
