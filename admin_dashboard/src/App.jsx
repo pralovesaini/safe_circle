@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { api, getApiBaseUrl, setApiBaseUrl } from './api';
+import { api } from './api';
 import SosLiveMap, { getSosCoordinates, formatSosTypeLabel } from './components/SosLiveMap';
 
 const TABS = [
@@ -65,10 +65,6 @@ export default function App() {
       localStorage.setItem('safecircle_admin_theme_v2', themeMode);
     } catch (e) {}
   }, [themeMode]);
-
-  // Server connection switcher
-  const [apiTarget, setApiTarget] = useState(getApiBaseUrl());
-  const [showApiInput, setShowApiInput] = useState(false);
 
   // Login form state
   const [emailInput, setEmailInput] = useState('');
@@ -655,47 +651,6 @@ export default function App() {
               {loading ? 'Authenticating...' : 'Sign In to Command Portal'}
             </button>
           </form>
-
-          <div className="mt-6 pt-4 border-t border-[var(--sc-border)] text-xs sc-muted">
-            <div className="flex items-center justify-between">
-              <span className="truncate max-w-[240px]">API: {apiTarget}</span>
-              <button
-                type="button"
-                onClick={() => setShowApiInput((p) => !p)}
-                className="text-[#CA2851] font-semibold hover:underline"
-              >
-                {showApiInput ? 'Close' : 'Switch Server'}
-              </button>
-            </div>
-            {showApiInput && (
-              <div className="mt-3 space-y-2">
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setApiTarget(setApiBaseUrl('https://safe-circle-p590.onrender.com/api'))}
-                    className="px-2.5 py-1 sc-btn-soft rounded-lg text-[11px] font-medium"
-                  >
-                    Use Render Cloud
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setApiTarget(setApiBaseUrl('/api'))}
-                    className="px-2.5 py-1 sc-btn-soft rounded-lg text-[11px] font-medium"
-                  >
-                    Use Local Proxy
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={apiTarget}
-                  onChange={(e) => setApiTarget(e.target.value)}
-                  onBlur={() => setApiTarget(setApiBaseUrl(apiTarget))}
-                  placeholder="https://safe-circle-p590.onrender.com/api"
-                  className="w-full px-3 py-1.5 sc-input rounded-lg text-xs"
-                />
-              </div>
-            )}
-          </div>
         </div>
       </div>
     );

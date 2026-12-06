@@ -18,8 +18,6 @@ import { AppInput } from '../../components/AppInput.js';
 import { AppButton } from '../../components/AppButton.js';
 import { ErrorMessage } from '../../components/ErrorMessage.js';
 import { Emergency112Bar } from '../../components/Emergency112Bar.js';
-import { ServerConnectionModal } from '../../components/ServerConnectionModal.js';
-import { getCurrentServerUrl } from '../../services/api.js';
 import { loginUser } from '../../redux/slices/authSlice.js';
 
 export const LoginScreen = ({ navigation }) => {
@@ -31,8 +29,6 @@ export const LoginScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [localError, setLocalError] = useState('');
-  const [serverModalVisible, setServerModalVisible] = useState(false);
-  const [serverUrl, setServerUrl] = useState(getCurrentServerUrl());
 
   const validate = () => {
     const newErrors = {};
@@ -154,30 +150,8 @@ export const LoginScreen = ({ navigation }) => {
                 <Text style={[styles.footerLink, { color: colors.secondary }]}>Register here</Text>
               </TouchableOpacity>
             </View>
-
-            {/* Runtime Server Connection Pill */}
-            <TouchableOpacity
-              onPress={() => setServerModalVisible(true)}
-              style={[styles.serverPill, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="server-outline" size={13} color={colors.textMuted} style={{ marginRight: 6 }} />
-              <Text style={[styles.serverText, { color: colors.textSecondary }]} numberOfLines={1}>
-                Server: {serverUrl.replace(/^https?:\/\//i, '')}
-              </Text>
-              <Text style={[styles.serverChangeText, { color: colors.secondary }]}>Change</Text>
-            </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
-
-        <ServerConnectionModal
-          visible={serverModalVisible}
-          onClose={() => setServerModalVisible(false)}
-          onSaved={(newUrl) => {
-            setServerUrl(newUrl);
-            setLocalError('');
-          }}
-        />
       </SafeAreaView>
     </AppBackground>
   );
@@ -234,26 +208,7 @@ const styles = StyleSheet.create({
     marginTop: 22
   },
   footerText: { fontSize: 14 },
-  footerLink: { fontSize: 14, fontWeight: '700' },
-  serverPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginTop: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
-    borderWidth: 1
-  },
-  serverText: {
-    fontSize: 11.5,
-    maxWidth: 210
-  },
-  serverChangeText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginLeft: 8
-  }
+  footerLink: { fontSize: 14, fontWeight: '700' }
 });
 
 export default LoginScreen;
