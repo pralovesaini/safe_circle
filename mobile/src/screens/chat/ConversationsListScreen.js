@@ -6,7 +6,8 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  RefreshControl
+  RefreshControl,
+  Alert
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSelector, useDispatch } from 'react-redux';
@@ -251,13 +252,41 @@ export const ConversationsListScreen = ({ navigation }) => {
     });
   };
 
+  const handleUnfriendPeer = (peer) => {
+    if (!peer?._id) return;
+    Alert.alert(
+      'Unfriend User',
+      `Remove ${peer.fullName || 'this user'} from your friends? Direct messages will pause until a new request is accepted.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unfriend',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await chatApi.unfriendUser(peer._id);
+              await fetchData();
+            } catch (err) {
+              Alert.alert('Error', err?.response?.data?.message || err.message || 'Could not unfriend user.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const renderConversationItem = ({ item }) => {
     const peer = item.otherUser || item.user;
     if (!peer) return null;
     const isUnread = item.unreadCount > 0;
+    const isFriend = item.isFriend !== false;
 
     return (
-      <TouchableOpacity activeOpacity={0.75} onPress={() => handleOpenDirectChatWithPeer(peer)}>
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={() => handleOpenDirectChatWithPeer(peer)}
+        onLongPress={() => isFriend && handleUnfriendPeer(peer)}
+      >
         <AppCard
           style={[
             styles.convCard,
@@ -301,6 +330,11 @@ export const ConversationsListScreen = ({ navigation }) => {
                   {peer.role === 'MODERATOR' && (
                     <Ionicons name="ribbon" size={14} color={colors.warning} style={{ marginLeft: 4 }} />
                   )}
+                  {!isFriend && (
+                    <View style={styles.unfriendedPill}>
+                      <Text style={styles.unfriendedPillText}>Unfriended</Text>
+                    </View>
+                  )}
                 </View>
 
                 <Text style={[typography.caption, { color: colors.textMuted, fontSize: 11 }]}>
@@ -327,7 +361,19 @@ export const ConversationsListScreen = ({ navigation }) => {
                     <Text style={styles.unreadBadgeText}>{item.unreadCount}</Text>
                   </View>
                 ) : (
-                  <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    {isFriend && (
+                      <TouchableOpacity
+                        onPress={() => handleUnfriendPeer(peer)}
+                        style={styles.unfriendBtn}
+                        accessibilityLabel={`Unfriend ${peer.fullName || 'friend'}`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="person-remove-outline" size={14} color={colors.textMuted} />
+                      </TouchableOpacity>
+                    )}
+                    <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
+                  </View>
                 )}
               </View>
             </View>
@@ -814,6 +860,22 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center'
+  },
+  unfriendedPill: {
+    marginLeft: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: '#FEF3C7'
+  },
+  unfriendedPillText: {
+    fontSize: 10,
+    color: '#B45309',
+    fontWeight: '700'
+  },
+  unfriendBtn: {
+    padding: 4,
+    borderRadius: 8
   }
 });
 

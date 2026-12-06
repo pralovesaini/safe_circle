@@ -321,16 +321,26 @@ export const getDirectConversations = async (req, res, next) => {
     const { DirectMessage, ChatRequest } = await import('../models/index.js');
     const userId = req.user._id;
 
-    // Find all messages involving this user
-    const [messages, incomingRequestsCount] = await Promise.all([
+    // Find all messages involving this user & chat request statuses
+    const [messages, incomingRequestsCount, allRequests] = await Promise.all([
       DirectMessage.find({
         $or: [{ sender: userId }, { recipient: userId }]
       })
         .sort({ createdAt: -1 })
         .populate('sender', 'fullName role verificationStatus')
         .populate('recipient', 'fullName role verificationStatus'),
-      ChatRequest.countDocuments({ recipient: userId, status: 'PENDING' })
+      ChatRequest.countDocuments({ recipient: userId, status: 'PENDING' }),
+      ChatRequest.find({
+        $or: [{ requester: userId }, { recipient: userId }]
+      })
+        .populate('requester', 'fullName role verificationStatus')
+        .populate('recipient', 'fullName role verificationStatus')
     ]);
+
+    const reqByConv = new Map();
+    for (const r of allRequests) {
+      reqByConv.set(r.conversationId, r);
+    }
 
     const conversationMap = new Map();
 
@@ -339,6 +349,7 @@ export const getDirectConversations = async (req, res, next) => {
       if (!conversationMap.has(convId)) {
         const otherUser =
           msg.sender._id.toString() === userId.toString() ? msg.recipient : msg.sender;
+        const reqDoc = reqByConv.get(convId);
 
         conversationMap.set(convId, {
           conversationId: convId,
@@ -351,7 +362,9 @@ export const getDirectConversations = async (req, res, next) => {
             status: msg.status,
             createdAt: msg.createdAt
           },
-          unreadCount: 0
+          unreadCount: 0,
+          connectionStatus: reqDoc ? reqDoc.status : 'ACCEPTED',
+          isFriend: reqDoc ? reqDoc.status === 'ACCEPTED' : true
         });
       }
 
@@ -362,6 +375,31 @@ export const getDirectConversations = async (req, res, next) => {
       ) {
         const conv = conversationMap.get(convId);
         conv.unreadCount += 1;
+      }
+    }
+
+    // Include ACCEPTED friends even if no message has been sent yet
+    for (const reqDoc of allRequests) {
+      if (reqDoc.status === 'ACCEPTED' && !conversationMap.has(reqDoc.conversationId)) {
+        const isReqMe = reqDoc.requester?._id?.toString() === userId.toString();
+        const otherUser = isReqMe ? reqDoc.recipient : reqDoc.requester;
+        if (otherUser?._id) {
+          conversationMap.set(reqDoc.conversationId, {
+            conversationId: reqDoc.conversationId,
+            otherUser,
+            user: otherUser,
+            lastMessage: {
+              id: reqDoc._id,
+              text: 'Connected • Tap to say hello',
+              senderId: userId,
+              status: 'READ',
+              createdAt: reqDoc.respondedAt || reqDoc.updatedAt
+            },
+            unreadCount: 0,
+            connectionStatus: 'ACCEPTED',
+            isFriend: true
+          });
+        }
       }
     }
 
@@ -790,15 +828,26 @@ export const sendChatRequest = async (req, res, next) => {
           message: 'This user declined your previous chat request.'
         });
       }
+      if (chatRequest.status === 'UNFRIENDED') {
+        chatRequest.requester = requester._id;
+        chatRequest.recipient = recipientId;
+        chatRequest.status = 'PENDING';
+        chatRequest.introMessage = introMessage;
+        chatRequest.unfriendedBy = null;
+        chatRequest.respondedAt = null;
+        await chatRequest.save();
+      }
     }
 
-    chatRequest = await ChatRequest.create({
-      conversationId: convId,
-      requester: requester._id,
-      recipient: recipientId,
-      status: 'PENDING',
-      introMessage
-    });
+    if (!chatRequest) {
+      chatRequest = await ChatRequest.create({
+        conversationId: convId,
+        requester: requester._id,
+        recipient: recipientId,
+        status: 'PENDING',
+        introMessage
+      });
+    }
 
     const populated = await ChatRequest.findById(chatRequest._id)
       .populate('requester', 'fullName role verificationStatus')
@@ -860,6 +909,7 @@ export const acceptChatRequest = async (req, res, next) => {
     }
 
     chatRequest.status = 'ACCEPTED';
+    chatRequest.unfriendedBy = null;
     chatRequest.respondedAt = new Date();
     await chatRequest.save();
 
@@ -953,6 +1003,62 @@ export const rejectChatRequest = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: 'Chat request declined.',
+      data: { chatRequest: populated }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * DELETE /api/chat/friends/:peerId
+ * Unfriend a connected user so direct messaging is gated by a new chat request
+ */
+export const unfriendUser = async (req, res, next) => {
+  try {
+    const { ChatRequest, User: UserModel } = await import('../models/index.js');
+    const userId = req.user._id;
+    const { peerId } = req.params;
+
+    if (String(userId) === String(peerId)) {
+      return res.status(400).json({ success: false, message: 'Cannot unfriend yourself.' });
+    }
+
+    const peer = await UserModel.findById(peerId);
+    if (!peer) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const convId = getConversationId(userId, peerId);
+    const populated = await ChatRequest.findOneAndUpdate(
+      { conversationId: convId },
+      {
+        $set: {
+          status: 'UNFRIENDED',
+          unfriendedBy: userId,
+          respondedAt: new Date()
+        },
+        $setOnInsert: {
+          conversationId: convId,
+          requester: userId,
+          recipient: peerId,
+          introMessage: ''
+        }
+      },
+      { upsert: true, new: true }
+    )
+      .populate('requester', 'fullName role verificationStatus')
+      .populate('recipient', 'fullName role verificationStatus');
+
+    const io = getIO();
+    if (io) {
+      io.to(`user:${userId}`).emit('chat_request_updated', populated);
+      io.to(`user:${peerId}`).emit('chat_request_updated', populated);
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Friend removed.',
       data: { chatRequest: populated }
     });
   } catch (error) {

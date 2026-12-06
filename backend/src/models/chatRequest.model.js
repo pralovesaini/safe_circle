@@ -22,7 +22,7 @@ const chatRequestSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['PENDING', 'ACCEPTED', 'REJECTED'],
+      enum: ['PENDING', 'ACCEPTED', 'REJECTED', 'UNFRIENDED'],
       default: 'PENDING',
       index: true
     },
@@ -31,6 +31,11 @@ const chatRequestSchema = new mongoose.Schema(
       trim: true,
       maxlength: [500, 'Request message cannot exceed 500 characters'],
       default: ''
+    },
+    unfriendedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
     },
     respondedAt: {
       type: Date,

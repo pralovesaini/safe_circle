@@ -21,6 +21,7 @@ export const chatApi = {
     apiClient.post(`/chat/requests/${recipientId}`, { introMessage }),
   acceptChatRequest: (peerId) => apiClient.patch(`/chat/requests/${peerId}/accept`),
   rejectChatRequest: (peerId) => apiClient.patch(`/chat/requests/${peerId}/reject`),
+  unfriendUser: (peerId) => apiClient.delete(`/chat/friends/${peerId}`),
 
   // 1-to-1 Direct Messaging
   getDirectConversations: () => apiClient.get('/chat/conversations'),

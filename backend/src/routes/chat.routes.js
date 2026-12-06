@@ -15,6 +15,7 @@ import {
   sendChatRequest,
   acceptChatRequest,
   rejectChatRequest,
+  unfriendUser,
   getLocalityGroupMembers
 } from '../controllers/chat.controller.js';
 
@@ -39,6 +40,7 @@ router.get('/requests', getChatRequests);
 router.post('/requests/:recipientId', sendChatRequest);
 router.patch('/requests/:peerId/accept', acceptChatRequest);
 router.patch('/requests/:peerId/reject', rejectChatRequest);
+router.delete('/friends/:peerId', unfriendUser);
 
 // 1-to-1 Direct Messaging
 router.get('/conversations', getDirectConversations);

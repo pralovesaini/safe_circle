@@ -11,8 +11,12 @@ import {
   Platform,
   Alert,
   Modal,
-  Linking
+  Linking,
+  Dimensions
 } from 'react-native';
+
+const MAX_BUBBLE_WIDTH = Math.round(Dimensions.get('window').width * 0.74);
+const MIN_BUBBLE_WIDTH = 108;
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSelector, useDispatch } from 'react-redux';
@@ -313,6 +317,36 @@ export const DirectChatScreen = ({ navigation, route }) => {
     );
   };
 
+  const handleUnfriendUser = () => {
+    setMenuVisible(false);
+    Alert.alert(
+      'Unfriend User',
+      `Remove ${recipientName} from your friends? Neither of you can send direct messages until a new request is accepted.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unfriend',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await chatApi.unfriendUser(recipientId);
+              const reqDoc = res?.data?.data?.chatRequest || res?.data?.chatRequest || res?.chatRequest;
+              if (reqDoc) {
+                setChatRequest(reqDoc);
+              }
+              setCanMessage(false);
+              setEditingMsg(null);
+              setInputText('');
+              dispatch(fetchDirectConversations());
+            } catch (err) {
+              Alert.alert('Error', err?.response?.data?.message || err.message || 'Could not unfriend user.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const renderStatusCheckmarks = (item, isMe) => {
     if (!isMe) return null;
     if (item.status === 'READ') {
@@ -407,11 +441,10 @@ export const DirectChatScreen = ({ navigation, route }) => {
       <View
         style={[
           styles.messageRow,
-          isMe ? styles.selfRow : styles.peerRow,
           {
             flexDirection: 'column',
             alignItems: isMe ? 'flex-end' : 'flex-start',
-            marginTop: hasEdits ? 10 : isSamePrev ? 2 : 10,
+            marginTop: hasEdits ? 12 : isSamePrev ? 3 : 10,
             marginBottom: 2
           }
         ]}
@@ -445,11 +478,11 @@ export const DirectChatScreen = ({ navigation, route }) => {
           </View>
         ))}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '88%' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: isMe ? 'flex-end' : 'flex-start' }}>
           {isMe && (
             <TouchableOpacity
               onPress={() => setSelectedMsg(item)}
-              style={{ padding: 6, marginRight: 2 }}
+              style={styles.msgOptsBtn}
               accessibilityLabel="Message options"
             >
               <Ionicons name="ellipsis-vertical" size={14} color={colors.textMuted} />
@@ -457,12 +490,12 @@ export const DirectChatScreen = ({ navigation, route }) => {
           )}
 
           {isMe ? (
-            <TouchableOpacity activeOpacity={0.9} onLongPress={() => setSelectedMsg(item)} style={{ maxWidth: '90%' }}>
+            <TouchableOpacity activeOpacity={0.9} onLongPress={() => setSelectedMsg(item)}>
               <LinearGradient
                 colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={[styles.bubble, { maxWidth: '100%' }, bubbleRadiusStyle]}
+                style={[styles.bubble, bubbleRadiusStyle]}
               >
                 {bubbleInner}
               </LinearGradient>
@@ -508,7 +541,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
 
           <View style={styles.headerTitleBox}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={[typography.subtitle, { color: colors.textPrimary, fontWeight: '800', fontSize: 16 }]} numberOfLines={1}>
+              <Text style={[typography.subtitle, { color: colors.textPrimary, fontSize: 16 }]} numberOfLines={1}>
                 {recipientName}
               </Text>
               {recipientVerification === 'VERIFIED' && (
@@ -524,7 +557,6 @@ export const DirectChatScreen = ({ navigation, route }) => {
                     : recipientRole === 'POLICE_ADMIN'
                     ? colors.info
                     : colors.textSecondary,
-                  fontWeight: '600',
                   marginTop: 1
                 }
               ]}
@@ -617,6 +649,48 @@ export const DirectChatScreen = ({ navigation, route }) => {
             const isIncoming = chatRequest?.status === 'PENDING' && requesterId && requesterId !== myId;
             const isOutgoing = chatRequest?.status === 'PENDING' && requesterId === myId;
             const isRejected = chatRequest?.status === 'REJECTED';
+            const isUnfriended = chatRequest?.status === 'UNFRIENDED';
+
+            if (isUnfriended) {
+              const unfriendedById = String(chatRequest?.unfriendedBy || '');
+              const iUnfriended = unfriendedById && unfriendedById === myId;
+              return (
+                <View style={[styles.requestFooterCard, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
+                  <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
+                    Not Connected Anymore
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 3, marginBottom: 8 }]}>
+                    {iUnfriended
+                      ? `You unfriended ${recipientName}. Send a chat request to message again.`
+                      : `${recipientName} removed this chat connection. Send a new request to reconnect.`}
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.requestNoteInput,
+                      {
+                        backgroundColor: colors.inputBg || colors.surfaceSecondary,
+                        color: colors.textPrimary,
+                        borderColor: colors.border
+                      }
+                    ]}
+                    placeholder="Optional note with your friend request..."
+                    placeholderTextColor={colors.textMuted}
+                    value={requestIntro}
+                    onChangeText={setRequestIntro}
+                    maxLength={300}
+                  />
+                  <TouchableOpacity
+                    disabled={submittingRequest}
+                    onPress={handleSendChatRequest}
+                    style={styles.requestPrimaryBtn}
+                  >
+                    <Text style={[typography.buttonSmall, { color: '#FFFFFF' }]}>
+                      {submittingRequest ? 'Sending Request...' : 'Send Friend Request'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            }
 
             if (isIncoming) {
               return (
@@ -802,13 +876,24 @@ export const DirectChatScreen = ({ navigation, route }) => {
         <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
           <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setMenuVisible(false)}>
             <View style={[styles.menuSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <TouchableOpacity
-                style={[styles.menuItem, { borderBottomColor: colors.divider }]}
-                onPress={handleShareLocationPin}
-              >
-                <Ionicons name="location-outline" size={18} color={colors.primary} style={{ marginRight: 10 }} />
-                <Text style={[styles.menuText, { color: colors.primary }]}>Share Current GPS Pin</Text>
-              </TouchableOpacity>
+              {canMessage && (
+                <TouchableOpacity
+                  style={[styles.menuItem, { borderBottomColor: colors.divider }]}
+                  onPress={handleShareLocationPin}
+                >
+                  <Ionicons name="location-outline" size={18} color={colors.primary} style={{ marginRight: 10 }} />
+                  <Text style={[styles.menuText, { color: colors.primary }]}>Share Current GPS Pin</Text>
+                </TouchableOpacity>
+              )}
+              {canMessage && (
+                <TouchableOpacity
+                  style={[styles.menuItem, { borderBottomColor: colors.divider }]}
+                  onPress={handleUnfriendUser}
+                >
+                  <Ionicons name="person-remove-outline" size={18} color="#D97706" style={{ marginRight: 10 }} />
+                  <Text style={[styles.menuText, { color: '#D97706' }]}>Unfriend {recipientName}</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 style={[styles.menuItem, { borderBottomColor: colors.divider }]}
                 onPress={handleBlockUser}
@@ -870,10 +955,17 @@ const styles = StyleSheet.create({
   selfRow: { justifyContent: 'flex-end' },
   peerRow: { justifyContent: 'flex-start' },
   bubble: {
-    maxWidth: '78%',
-    minWidth: 72,
+    maxWidth: MAX_BUBBLE_WIDTH,
+    minWidth: MIN_BUBBLE_WIDTH,
     paddingHorizontal: 14,
     paddingVertical: 9
+  },
+  msgOptsBtn: {
+    width: 26,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 2
   },
   messageText: { fontSize: 15, lineHeight: 21 },
   mapLinkPill: {
@@ -961,7 +1053,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 4,
     opacity: 0.72,
-    maxWidth: '78%'
+    maxWidth: MAX_BUBBLE_WIDTH
   },
   editingBanner: {
     flexDirection: 'row',
