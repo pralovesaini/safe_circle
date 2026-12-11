@@ -196,10 +196,15 @@ export const initSocketServer = (httpServer) => {
           }
         });
 
-        const populatedMessage = await ChatMessage.findById(message._id).populate(
-          'sender',
-          'fullName role verificationStatus'
-        );
+        const populatedMessage = {
+          ...message.toObject(),
+          sender: {
+            _id: user._id,
+            fullName: user.fullName,
+            role: user.role,
+            verificationStatus: user.verificationStatus
+          }
+        };
 
         const roomName = `locality:${localityId}`;
         io.to(roomName).emit('receive_message', populatedMessage);
@@ -401,22 +406,27 @@ export const initSocketServer = (httpServer) => {
         }
 
         const { DirectMessage, ChatRequest, User: UserModel } = await import('../models/index.js');
-        const recipient = await UserModel.findById(recipientId);
+        const [id1, id2] = [user._id.toString(), recipientId.toString()].sort();
+        const convId = `${id1}_${id2}`;
+
+        const [recipient, chatReq] = await Promise.all([
+          UserModel.findById(recipientId)
+            .select('fullName role verificationStatus isActive blockedUsers')
+            .lean(),
+          ChatRequest.findOne({ conversationId: convId }).lean()
+        ]);
+
         if (!recipient || !recipient.isActive) {
           return callback({ success: false, error: 'Recipient user account not found.' });
         }
 
-        if (recipient.blockedUsers && recipient.blockedUsers.includes(user._id)) {
+        if (recipient.blockedUsers && recipient.blockedUsers.some((b) => String(b) === String(user._id))) {
           return callback({ success: false, error: 'Unable to deliver: user has blocked communication.' });
         }
-        if (user.blockedUsers && user.blockedUsers.includes(recipientId)) {
+        if (user.blockedUsers && user.blockedUsers.some((b) => String(b) === String(recipientId))) {
           return callback({ success: false, error: 'You have blocked this user. Unblock them first.' });
         }
 
-        const [id1, id2] = [user._id.toString(), recipientId.toString()].sort();
-        const convId = `${id1}_${id2}`;
-
-        const chatReq = await ChatRequest.findOne({ conversationId: convId });
         const hasLegacyMsgs = !chatReq ? await DirectMessage.exists({ conversationId: convId }) : false;
         if (chatReq?.status !== 'ACCEPTED' && !hasLegacyMsgs) {
           return callback({
@@ -434,9 +444,21 @@ export const initSocketServer = (httpServer) => {
           status: 'SENT'
         });
 
-        const populated = await DirectMessage.findById(newMsg._id)
-          .populate('sender', 'fullName role verificationStatus')
-          .populate('recipient', 'fullName role verificationStatus');
+        const populated = {
+          ...newMsg.toObject(),
+          sender: {
+            _id: user._id,
+            fullName: user.fullName,
+            role: user.role,
+            verificationStatus: user.verificationStatus
+          },
+          recipient: {
+            _id: recipient._id,
+            fullName: recipient.fullName,
+            role: recipient.role,
+            verificationStatus: recipient.verificationStatus
+          }
+        };
 
         // Deliver in real-time to both recipient and sender
         io.to(`user:${recipientId}`).emit('receive_direct_message', populated);

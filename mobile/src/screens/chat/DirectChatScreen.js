@@ -29,7 +29,8 @@ import chatSocket from '../../services/chatSocket.js';
 import {
   directConversationRead,
   fetchDirectConversations,
-  setActiveDirectChatPeer
+  setActiveDirectChatPeer,
+  setDirectThreadCache
 } from '../../redux/slices/chatSlice.js';
 import { locationService } from '../../services/locationService.js';
 import { formatDate } from '../../utils/formatters.js';
@@ -46,13 +47,19 @@ export const DirectChatScreen = ({ navigation, route }) => {
     recipientVerification = 'UNVERIFIED'
   } = route?.params || {};
 
-  const [messages, setMessages] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedThread = useSelector((state) =>
+    recipientId ? state.chat.directMessagesByPeer?.[String(recipientId)] : null
+  );
+
+  const [messages, setMessages] = useState(cachedThread?.messages || []);
+  const [loading, setLoading] = useState(!cachedThread?.messages?.length);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [isPeerTyping, setIsPeerTyping] = useState(false);
-  const [chatRequest, setChatRequest] = useState(null);
-  const [canMessage, setCanMessage] = useState(true);
+  const [chatRequest, setChatRequest] = useState(cachedThread?.chatRequest ?? null);
+  const [canMessage, setCanMessage] = useState(
+    typeof cachedThread?.canMessage === 'boolean' ? cachedThread.canMessage : true
+  );
   const [requestIntro, setRequestIntro] = useState('');
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [editingMsg, setEditingMsg] = useState(null);
@@ -68,12 +75,20 @@ export const DirectChatScreen = ({ navigation, route }) => {
       if (!recipientId) return;
       const res = await chatApi.getDirectMessages(recipientId, { limit: 50 });
       const data = res?.data?.data || res?.data || res;
-      setMessages(Array.isArray(data?.messages) ? data.messages : []);
+      const fetchedMsgs = Array.isArray(data?.messages) ? data.messages : [];
+      setMessages(fetchedMsgs);
       if (data?.chatRequest !== undefined) setChatRequest(data.chatRequest);
       if (typeof data?.canMessage === 'boolean') setCanMessage(data.canMessage);
+      dispatch(
+        setDirectThreadCache({
+          peerId: recipientId,
+          messages: fetchedMsgs,
+          chatRequest: data?.chatRequest,
+          canMessage: data?.canMessage
+        })
+      );
       dispatch(directConversationRead(recipientId));
       chatSocket.markDirectRead(recipientId);
-      chatApi.markDirectMessagesRead(recipientId).catch(() => {});
       dispatch(fetchDirectConversations());
     } catch (err) {
       console.warn('[DirectChatScreen] Fetch error:', err);
@@ -83,6 +98,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
   }, [recipientId, dispatch]);
 
   useEffect(() => {
+    chatSocket.connect();
     fetchHistory();
   }, [fetchHistory]);
 
@@ -117,7 +133,21 @@ export const DirectChatScreen = ({ navigation, route }) => {
     });
 
     const unsubSent = chatSocket.on('direct_message_sent', (sentMsg) => {
-      setMessages((prev) => (prev.some((m) => m._id === sentMsg._id) ? prev : [...prev, sentMsg]));
+      const targetId = String(sentMsg?.recipient?._id || sentMsg?.recipient || '');
+      if (targetId && targetId !== String(recipientId)) return;
+      setMessages((prev) => {
+        if (prev.some((m) => m._id === sentMsg._id)) return prev;
+        // Replace optimistic temporary message with identical text if present
+        const tempIdx = prev.findIndex(
+          (m) => String(m._id || '').startsWith('temp-') && m.text === sentMsg.text
+        );
+        if (tempIdx >= 0) {
+          const next = [...prev];
+          next[tempIdx] = sentMsg;
+          return next;
+        }
+        return [...prev, sentMsg];
+      });
     });
 
     const unsubTyping = chatSocket.on('direct_typing', (data) => {
@@ -185,12 +215,11 @@ export const DirectChatScreen = ({ navigation, route }) => {
     const textToSend = inputText.trim();
     if (!textToSend || sending || !canMessage) return;
 
-    try {
-      setSending(true);
-      setInputText('');
-      chatSocket.sendDirectTyping(recipientId, false);
-
-      if (editingMsg?._id) {
+    if (editingMsg?._id) {
+      try {
+        setSending(true);
+        setInputText('');
+        chatSocket.sendDirectTyping(recipientId, false);
         const msgId = editingMsg._id;
         setEditingMsg(null);
         try {
@@ -203,21 +232,52 @@ export const DirectChatScreen = ({ navigation, route }) => {
             setMessages((prev) => prev.map((m) => (m._id === edited._id ? edited : m)));
           }
         }
-        return;
+      } catch (err) {
+        Alert.alert('Edit Failed', err?.response?.data?.message || err.message || 'Could not edit message.');
+      } finally {
+        setSending(false);
       }
+      return;
+    }
 
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMsg = {
+      _id: tempId,
+      sender: { _id: currentUser?._id, fullName: currentUser?.fullName },
+      recipient: { _id: recipientId },
+      text: textToSend,
+      status: 'SENT',
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      setSending(true);
+      setInputText('');
+      setMessages((prev) => [...prev, optimisticMsg]);
+      chatSocket.sendDirectTyping(recipientId, false);
+
+      let savedMsg = null;
       try {
-        const deliveredMsg = await chatSocket.sendDirectMessage(recipientId, textToSend);
-        setMessages((prev) => (prev.some((m) => m._id === deliveredMsg._id) ? prev : [...prev, deliveredMsg]));
+        savedMsg = await chatSocket.sendDirectMessage(recipientId, textToSend);
       } catch (socketErr) {
         const res = await chatApi.sendDirectMessage(recipientId, textToSend);
-        const savedMsg = res?.data?.data?.message || res?.data?.message;
-        if (savedMsg) {
-          setMessages((prev) => (prev.some((m) => m._id === savedMsg._id) ? prev : [...prev, savedMsg]));
-        }
+        savedMsg = res?.data?.data?.message || res?.data?.message || res?.message;
+      }
+
+      if (savedMsg?._id) {
+        setMessages((prev) => {
+          const withoutTemp = prev.filter((m) => m._id !== tempId);
+          const next = withoutTemp.some((m) => m._id === savedMsg._id)
+            ? withoutTemp
+            : [...withoutTemp, savedMsg];
+          dispatch(setDirectThreadCache({ peerId: recipientId, messages: next }));
+          return next;
+        });
       }
     } catch (err) {
-      Alert.alert('Action Failed', err?.response?.data?.message || err.message || 'Could not process message.');
+      setMessages((prev) => prev.filter((m) => m._id !== tempId));
+      setInputText(textToSend);
+      Alert.alert('Send Failed', err?.response?.data?.message || err.message || 'Could not save message to server.');
     } finally {
       setSending(false);
     }
@@ -579,7 +639,7 @@ export const DirectChatScreen = ({ navigation, route }) => {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
         >
-          {loading ? (
+          {loading && messages.length === 0 ? (
             <LoadingIndicator message="Loading conversation history..." />
           ) : (
             <FlatList

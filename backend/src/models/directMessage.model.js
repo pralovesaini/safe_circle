@@ -77,6 +77,8 @@ const directMessageSchema = new mongoose.Schema(
 // Compound indexes for fast conversation history & unread querying
 directMessageSchema.index({ conversationId: 1, createdAt: -1 });
 directMessageSchema.index({ recipient: 1, status: 1 });
+directMessageSchema.index({ sender: 1, createdAt: -1 });
+directMessageSchema.index({ recipient: 1, createdAt: -1 });
 
 export const DirectMessage = mongoose.model('DirectMessage', directMessageSchema);
 export default DirectMessage;

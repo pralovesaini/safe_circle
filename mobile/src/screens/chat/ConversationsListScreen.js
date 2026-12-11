@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   StyleSheet,
@@ -18,7 +18,7 @@ import { AppCard } from '../../components/AppCard.js';
 import { LoadingIndicator } from '../../components/LoadingIndicator.js';
 import chatApi from '../../services/chatApi.js';
 import chatSocket from '../../services/chatSocket.js';
-import { fetchDirectConversations } from '../../redux/slices/chatSlice.js';
+import { fetchDirectConversations, setChatRequestsCache } from '../../redux/slices/chatSlice.js';
 import { formatDate } from '../../utils/formatters.js';
 
 export const ConversationsListScreen = ({ navigation }) => {
@@ -26,36 +26,41 @@ export const ConversationsListScreen = ({ navigation }) => {
   const dispatch = useDispatch();
   const currentUser = useSelector((state) => state.auth.user);
   const unreadChatUsersCount = useSelector((state) => state.chat.unreadChatUsersCount || 0);
+  const cachedConversations = useSelector((state) => state.chat.conversations || []);
+  const cachedRequests = useSelector((state) => state.chat.directRequests || { incoming: [], outgoing: [] });
   const currentLocality = useSelector(
     (state) => state.locality.currentLocality || state.locality.selectedLocality || state.auth.user?.locality
   );
   const localityId = currentLocality?._id || currentLocality;
 
-  const [conversations, setConversations] = useState([]);
-  const [incomingRequests, setIncomingRequests] = useState([]);
-  const [outgoingRequests, setOutgoingRequests] = useState([]);
+  const [incomingRequests, setIncomingRequests] = useState(cachedRequests.incoming);
+  const [outgoingRequests, setOutgoingRequests] = useState(cachedRequests.outgoing);
   const [activeDmTab, setActiveDmTab] = useState('CHATS');
   const [processingRequestId, setProcessingRequestId] = useState(null);
   const [activeVerifiedMembers, setActiveVerifiedMembers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(cachedConversations.length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [activeLocalityMembers, setActiveLocalityMembers] = useState(0);
 
+  const conversations = cachedConversations;
+  const socketFetchTimerRef = useRef(null);
+
   const fetchData = useCallback(async () => {
     try {
-      const [convRes, membersRes, reqRes] = await Promise.all([
-        chatApi.getDirectConversations().catch(() => null),
+      const [convResult, membersRes, reqRes] = await Promise.all([
+        dispatch(fetchDirectConversations()).unwrap().catch(() => null),
         localityId ? chatApi.getLocalityMembers(localityId).catch(() => null) : Promise.resolve(null),
         chatApi.getChatRequests().catch(() => null)
       ]);
 
-      const convData = convRes?.data?.data || convRes?.data || convRes;
-      setConversations(Array.isArray(convData?.conversations) ? convData.conversations : []);
-      dispatch(fetchDirectConversations());
-
       const reqData = reqRes?.data?.data || reqRes?.data || reqRes;
-      setIncomingRequests(Array.isArray(reqData?.incoming) ? reqData.incoming : []);
-      setOutgoingRequests(Array.isArray(reqData?.outgoing) ? reqData.outgoing : []);
+      if (reqData) {
+        const inc = Array.isArray(reqData.incoming) ? reqData.incoming : [];
+        const out = Array.isArray(reqData.outgoing) ? reqData.outgoing : [];
+        setIncomingRequests(inc);
+        setOutgoingRequests(out);
+        dispatch(setChatRequestsCache({ incoming: inc, outgoing: out }));
+      }
 
       const memData = membersRes?.data?.data || membersRes?.data || membersRes;
       const allMembers = Array.isArray(memData?.members) ? memData.members : [];
@@ -74,6 +79,13 @@ export const ConversationsListScreen = ({ navigation }) => {
     }
   }, [localityId, currentUser?._id, dispatch]);
 
+  const scheduleFetchData = useCallback(() => {
+    if (socketFetchTimerRef.current) clearTimeout(socketFetchTimerRef.current);
+    socketFetchTimerRef.current = setTimeout(() => {
+      fetchData();
+    }, 500);
+  }, [fetchData]);
+
   useEffect(() => {
     fetchData();
     const unsubscribeFocus = navigation.addListener('focus', () => {
@@ -89,17 +101,18 @@ export const ConversationsListScreen = ({ navigation }) => {
       if (data?.activeMemberCount !== undefined) {
         setActiveLocalityMembers(data.activeMemberCount);
       }
-      fetchData();
+      scheduleFetchData();
     });
 
-    const unsubDirectMsg = chatSocket.on('receive_direct_message', () => fetchData());
-    const unsubSentMsg = chatSocket.on('direct_message_sent', () => fetchData());
-    const unsubRead = chatSocket.on('direct_messages_read', () => fetchData());
-    const unsubEdited = chatSocket.on('direct_message_edited', () => fetchData());
-    const unsubReqReceived = chatSocket.on('chat_request_received', () => fetchData());
-    const unsubReqUpdated = chatSocket.on('chat_request_updated', () => fetchData());
+    const unsubDirectMsg = chatSocket.on('receive_direct_message', scheduleFetchData);
+    const unsubSentMsg = chatSocket.on('direct_message_sent', scheduleFetchData);
+    const unsubRead = chatSocket.on('direct_messages_read', scheduleFetchData);
+    const unsubEdited = chatSocket.on('direct_message_edited', scheduleFetchData);
+    const unsubReqReceived = chatSocket.on('chat_request_received', scheduleFetchData);
+    const unsubReqUpdated = chatSocket.on('chat_request_updated', scheduleFetchData);
 
     return () => {
+      if (socketFetchTimerRef.current) clearTimeout(socketFetchTimerRef.current);
       unsubLocalityPresence();
       unsubDirectMsg();
       unsubSentMsg();
@@ -108,7 +121,7 @@ export const ConversationsListScreen = ({ navigation }) => {
       unsubReqReceived();
       unsubReqUpdated();
     };
-  }, [fetchData]);
+  }, [scheduleFetchData]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -690,7 +703,7 @@ export const ConversationsListScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {loading ? (
+        {loading && conversations.length === 0 && incomingRequests.length === 0 ? (
           <LoadingIndicator message="Loading direct chats & online members..." />
         ) : activeDmTab === 'REQUESTS' ? (
           <FlatList

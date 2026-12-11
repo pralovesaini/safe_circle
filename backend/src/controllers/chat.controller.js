@@ -181,10 +181,16 @@ export const postGroupMessage = async (req, res, next) => {
       }
     });
 
-    const populated = await ChatMessage.findById(message._id).populate(
-      'sender',
-      'fullName role verificationStatus'
-    );
+    const messageObj = message.toObject();
+    const populated = {
+      ...messageObj,
+      sender: {
+        _id: user._id,
+        fullName: user.fullName,
+        role: user.role,
+        verificationStatus: user.verificationStatus
+      }
+    };
 
     // Emit via Socket.IO if initialized
     const io = getIO();
@@ -321,22 +327,53 @@ export const getDirectConversations = async (req, res, next) => {
     const { DirectMessage, ChatRequest } = await import('../models/index.js');
     const userId = req.user._id;
 
-    // Find all messages involving this user & chat request statuses
-    const [messages, incomingRequestsCount, allRequests] = await Promise.all([
-      DirectMessage.find({
-        $or: [{ sender: userId }, { recipient: userId }]
-      })
-        .sort({ createdAt: -1 })
-        .populate('sender', 'fullName role verificationStatus')
-        .populate('recipient', 'fullName role verificationStatus'),
+    const convStats = await DirectMessage.aggregate([
+      { $match: { $or: [{ sender: userId }, { recipient: userId }] } },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: '$conversationId',
+          lastDoc: { $first: '$$ROOT' },
+          unreadCount: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$recipient', userId] },
+                    { $ne: ['$status', 'READ'] }
+                  ]
+                },
+                1,
+                0
+              ]
+            }
+          }
+        }
+      },
+      { $sort: { 'lastDoc.createdAt': -1 } }
+    ]);
+
+    const otherUserIds = convStats.map((c) => {
+      const m = c.lastDoc;
+      return String(m.sender) === String(userId) ? m.recipient : m.sender;
+    });
+
+    const [peerUsers, incomingRequestsCount, allRequests] = await Promise.all([
+      otherUserIds.length > 0
+        ? User.find({ _id: { $in: otherUserIds } })
+            .select('fullName role verificationStatus')
+            .lean()
+        : Promise.resolve([]),
       ChatRequest.countDocuments({ recipient: userId, status: 'PENDING' }),
       ChatRequest.find({
         $or: [{ requester: userId }, { recipient: userId }]
       })
         .populate('requester', 'fullName role verificationStatus')
         .populate('recipient', 'fullName role verificationStatus')
+        .lean()
     ]);
 
+    const peerMap = new Map(peerUsers.map((u) => [String(u._id), u]));
     const reqByConv = new Map();
     for (const r of allRequests) {
       reqByConv.set(r.conversationId, r);
@@ -344,38 +381,29 @@ export const getDirectConversations = async (req, res, next) => {
 
     const conversationMap = new Map();
 
-    for (const msg of messages) {
-      const convId = msg.conversationId;
-      if (!conversationMap.has(convId)) {
-        const otherUser =
-          msg.sender._id.toString() === userId.toString() ? msg.recipient : msg.sender;
-        const reqDoc = reqByConv.get(convId);
+    for (const row of convStats) {
+      const msg = row.lastDoc;
+      const convId = row._id;
+      const otherId = String(msg.sender) === String(userId) ? String(msg.recipient) : String(msg.sender);
+      const otherUser = peerMap.get(otherId);
+      if (!otherUser) continue;
+      const reqDoc = reqByConv.get(convId);
 
-        conversationMap.set(convId, {
-          conversationId: convId,
-          otherUser,
-          user: otherUser,
-          lastMessage: {
-            id: msg._id,
-            text: msg.text,
-            senderId: msg.sender._id,
-            status: msg.status,
-            createdAt: msg.createdAt
-          },
-          unreadCount: 0,
-          connectionStatus: reqDoc ? reqDoc.status : 'ACCEPTED',
-          isFriend: reqDoc ? reqDoc.status === 'ACCEPTED' : true
-        });
-      }
-
-      // Count unread messages received by this user
-      if (
-        msg.recipient._id.toString() === userId.toString() &&
-        msg.status !== 'READ'
-      ) {
-        const conv = conversationMap.get(convId);
-        conv.unreadCount += 1;
-      }
+      conversationMap.set(convId, {
+        conversationId: convId,
+        otherUser,
+        user: otherUser,
+        lastMessage: {
+          id: msg._id,
+          text: msg.text,
+          senderId: msg.sender,
+          status: msg.status,
+          createdAt: msg.createdAt
+        },
+        unreadCount: row.unreadCount || 0,
+        connectionStatus: reqDoc ? reqDoc.status : 'ACCEPTED',
+        isFriend: reqDoc ? reqDoc.status === 'ACCEPTED' : true
+      });
     }
 
     // Include ACCEPTED friends even if no message has been sent yet
@@ -433,16 +461,6 @@ export const getDirectMessages = async (req, res, next) => {
     const { recipientId } = req.params;
     const { limit = 50, before } = req.query;
 
-    const recipient = await User.findById(recipientId).select(
-      'fullName role verificationStatus isActive'
-    );
-    if (!recipient) {
-      return res.status(404).json({
-        success: false,
-        message: 'Recipient user not found.'
-      });
-    }
-
     const convId = getConversationId(userId, recipientId);
     const query = { conversationId: convId };
 
@@ -450,21 +468,33 @@ export const getDirectMessages = async (req, res, next) => {
       query.createdAt = { $lt: new Date(before) };
     }
 
-    const [messages, chatRequest] = await Promise.all([
+    const [recipient, messages, chatRequest] = await Promise.all([
+      User.findById(recipientId)
+        .select('fullName role verificationStatus isActive')
+        .lean(),
       DirectMessage.find(query)
         .sort({ createdAt: -1 })
         .limit(Math.min(parseInt(limit, 10) || 50, 100))
         .populate('sender', 'fullName role verificationStatus')
-        .populate('recipient', 'fullName role verificationStatus'),
+        .populate('recipient', 'fullName role verificationStatus')
+        .lean(),
       ChatRequest.findOne({ conversationId: convId })
         .populate('requester', 'fullName role verificationStatus')
         .populate('recipient', 'fullName role verificationStatus')
+        .lean()
     ]);
+
+    if (!recipient) {
+      return res.status(404).json({
+        success: false,
+        message: 'Recipient user not found.'
+      });
+    }
 
     const canMessage = chatRequest ? chatRequest.status === 'ACCEPTED' : messages.length > 0;
 
-    // Auto mark received unread messages as READ
-    await DirectMessage.updateMany(
+    // Non-blocking read-receipt mark & socket emit so response returns immediately
+    DirectMessage.updateMany(
       {
         conversationId: convId,
         recipient: userId,
@@ -474,20 +504,23 @@ export const getDirectMessages = async (req, res, next) => {
         status: 'READ',
         readAt: new Date()
       }
-    );
-
-    // Notify other user via socket of read receipt
-    const io = getIO();
-    if (io) {
-      const readPayload = {
-        conversationId: convId,
-        readBy: userId,
-        peerId: recipientId,
-        readAt: new Date()
-      };
-      io.to(`user:${recipientId}`).emit('direct_messages_read', readPayload);
-      io.to(`user:${userId}`).emit('direct_messages_read', readPayload);
-    }
+    )
+      .then((upd) => {
+        if (upd?.modifiedCount > 0) {
+          const io = getIO();
+          if (io) {
+            const readPayload = {
+              conversationId: convId,
+              readBy: userId,
+              peerId: recipientId,
+              readAt: new Date()
+            };
+            io.to(`user:${recipientId}`).emit('direct_messages_read', readPayload);
+            io.to(`user:${userId}`).emit('direct_messages_read', readPayload);
+          }
+        }
+      })
+      .catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -530,7 +563,15 @@ export const sendDirectMessage = async (req, res, next) => {
       });
     }
 
-    const recipient = await User.findById(recipientId);
+    const convId = getConversationId(sender._id, recipientId);
+
+    const [recipient, chatRequest] = await Promise.all([
+      User.findById(recipientId)
+        .select('fullName role verificationStatus isActive blockedUsers')
+        .lean(),
+      ChatRequest.findOne({ conversationId: convId }).lean()
+    ]);
+
     if (!recipient || !recipient.isActive) {
       return res.status(404).json({
         success: false,
@@ -539,22 +580,19 @@ export const sendDirectMessage = async (req, res, next) => {
     }
 
     // Anti-Spam / Block Check
-    if (recipient.blockedUsers && recipient.blockedUsers.includes(sender._id)) {
+    if (recipient.blockedUsers && recipient.blockedUsers.some((b) => String(b) === String(sender._id))) {
       return res.status(403).json({
         success: false,
         message: 'Unable to deliver message: this user has blocked communication.'
       });
     }
-    if (sender.blockedUsers && sender.blockedUsers.includes(recipientId)) {
+    if (sender.blockedUsers && sender.blockedUsers.some((b) => String(b) === String(recipientId))) {
       return res.status(403).json({
         success: false,
         message: 'You have blocked this user. Unblock them first to send messages.'
       });
     }
 
-    const convId = getConversationId(sender._id, recipientId);
-
-    const chatRequest = await ChatRequest.findOne({ conversationId: convId });
     const hasLegacyMsgs = !chatRequest ? await DirectMessage.exists({ conversationId: convId }) : false;
     if (chatRequest?.status !== 'ACCEPTED' && !hasLegacyMsgs) {
       return res.status(403).json({
@@ -572,9 +610,21 @@ export const sendDirectMessage = async (req, res, next) => {
       status: 'SENT'
     });
 
-    const populated = await DirectMessage.findById(message._id)
-      .populate('sender', 'fullName role verificationStatus')
-      .populate('recipient', 'fullName role verificationStatus');
+    const populated = {
+      ...message.toObject(),
+      sender: {
+        _id: sender._id,
+        fullName: sender.fullName,
+        role: sender.role,
+        verificationStatus: sender.verificationStatus
+      },
+      recipient: {
+        _id: recipient._id,
+        fullName: recipient.fullName,
+        role: recipient.role,
+        verificationStatus: recipient.verificationStatus
+      }
+    };
 
     // Real-time dispatch via Socket.IO
     const io = getIO();

@@ -39,14 +39,19 @@ export const sendChatMessage = createAsyncThunk(
   'chat/sendChatMessage',
   async ({ localityId, text, isAnnouncement }, { rejectWithValue }) => {
     try {
-      // First try via live socket for sub-second latency
+      // First try via live socket for sub-second latency (3s ack timeout)
       try {
+        await chatSocket.connect();
         const message = await chatSocket.sendMessage(localityId, text, isAnnouncement);
         return message;
       } catch (socketErr) {
         // Fallback to HTTP REST endpoint
         const res = await chatApi.postMessage(localityId, { text, isAnnouncement });
-        return res.data.message;
+        const saved = res?.data?.data?.message || res?.data?.message || res?.message;
+        if (!saved?._id) {
+          throw new Error('Server did not confirm group message save.');
+        }
+        return saved;
       }
     } catch (error) {
       return rejectWithValue(error.message || 'Failed to send message');
@@ -91,6 +96,8 @@ const initialState = {
   groupInfo: null,
   messages: [],
   conversations: [],
+  directMessagesByPeer: {},
+  directRequests: { incoming: [], outgoing: [] },
   unreadChatUsersCount: 0,
   unreadChatMessagesCount: 0,
   incomingRequestsCount: 0,
@@ -156,6 +163,23 @@ export const chatSlice = createSlice({
     setActiveDirectChatPeer: (state, action) => {
       state.activeDirectChatPeerId = action.payload ? String(action.payload) : null;
     },
+    setDirectThreadCache: (state, action) => {
+      const { peerId, messages, chatRequest, canMessage } = action.payload || {};
+      if (!peerId) return;
+      const key = String(peerId);
+      const prev = state.directMessagesByPeer[key] || {};
+      state.directMessagesByPeer[key] = {
+        messages: Array.isArray(messages) ? messages : prev.messages || [],
+        chatRequest: chatRequest !== undefined ? chatRequest : prev.chatRequest ?? null,
+        canMessage: typeof canMessage === 'boolean' ? canMessage : prev.canMessage ?? true,
+        updatedAt: Date.now()
+      };
+    },
+    setChatRequestsCache: (state, action) => {
+      const { incoming, outgoing } = action.payload || {};
+      if (Array.isArray(incoming)) state.directRequests.incoming = incoming;
+      if (Array.isArray(outgoing)) state.directRequests.outgoing = outgoing;
+    },
     directMessageReceived: (state, action) => {
       const { message, currentUserId } = action.payload || {};
       if (!message) return;
@@ -201,6 +225,12 @@ export const chatSlice = createSlice({
         });
       }
       recomputeUnreadCounts(state);
+      const cached = state.directMessagesByPeer[senderId];
+      if (cached && Array.isArray(cached.messages)) {
+        if (!cached.messages.some((m) => String(m._id) === String(message._id))) {
+          cached.messages.push(message);
+        }
+      }
     },
     directConversationRead: (state, action) => {
       const peerId = String(action.payload || '');
@@ -230,9 +260,11 @@ export const chatSlice = createSlice({
         state.isLoading = false;
         state.error = action.payload;
       })
-      // Fetch messages
+      // Fetch messages (only block with spinner on initial empty load)
       .addCase(fetchGroupMessages.pending, (state) => {
-        state.isLoading = true;
+        if (state.messages.length === 0) {
+          state.isLoading = true;
+        }
         state.error = null;
       })
       .addCase(fetchGroupMessages.fulfilled, (state, action) => {
@@ -301,6 +333,8 @@ export const {
   announcementReceived,
   clearChatError,
   setActiveDirectChatPeer,
+  setDirectThreadCache,
+  setChatRequestsCache,
   directMessageReceived,
   directConversationRead
 } = chatSlice.actions;

@@ -27,10 +27,10 @@ class ChatSocketService {
     const serverUrl = getCurrentServerUrl() || SOCKET_SERVER_URL;
     this.socket = io(serverUrl, {
       auth: { token },
-      transports: ['polling', 'websocket'],
+      transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: 10,
-      reconnectionDelay: 1500
+      reconnectionDelay: 1000
     });
 
     this.socket.on('connect', () => {
@@ -121,7 +121,18 @@ class ChatSocketService {
         return reject(new Error('Socket disconnected. Reconnecting...'));
       }
 
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('Socket ack timeout'));
+        }
+      }, 3000);
+
       this.socket.emit('send_message', { localityId, text, isAnnouncement }, (response) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (response?.success) {
           resolve(response.message);
         } else {
@@ -178,7 +189,19 @@ class ChatSocketService {
       if (!this.socket || !this.socket.connected) {
         return reject(new Error('Socket disconnected. Reconnecting...'));
       }
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('Socket ack timeout'));
+        }
+      }, 3000);
+
       this.socket.emit('send_direct_message', { recipientId, text, attachments }, (response) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (response?.success) {
           resolve(response.message);
         } else {
@@ -215,7 +238,19 @@ class ChatSocketService {
       if (!this.socket || !this.socket.connected) {
         return reject(new Error('Socket disconnected'));
       }
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error('Socket edit ack timeout'));
+        }
+      }, 3000);
+
       this.socket.emit('edit_direct_message', { messageId, text }, (response) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (response?.success) {
           resolve(response.message);
         } else {
