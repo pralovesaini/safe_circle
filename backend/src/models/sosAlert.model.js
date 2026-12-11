@@ -44,6 +44,16 @@ const sosAlertSchema = new mongoose.Schema(
       required: [true, 'Sender user reference is required'],
       index: true
     },
+    senderName: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    senderEmail: {
+      type: String,
+      trim: true,
+      default: ''
+    },
     locality: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Locality',

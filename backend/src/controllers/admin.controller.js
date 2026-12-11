@@ -56,13 +56,15 @@ export const getOverview = async (req, res, next) => {
       .sort({ timestamp: -1 })
       .limit(6);
 
-    const activeSosAlerts = await SosAlert.find({
+    const activeSosRaw = await SosAlert.find({
       status: { $in: [SOS_STATUS.ACTIVE, SOS_STATUS.RESPONDER_ACKNOWLEDGED, SOS_STATUS.ASSISTANCE_IN_PROGRESS] }
     })
-      .populate('sender', 'fullName')
+      .populate('sender', 'fullName email role verificationStatus')
       .populate('locality', 'name areaCode')
       .sort({ createdAt: -1 })
       .limit(5);
+
+    const activeSosAlerts = activeSosRaw.map((a) => enrichSosAlertSender(a));
 
     const recentReports = await Report.find()
       .populate('locality', 'name areaCode')
@@ -325,6 +327,26 @@ export const deleteChatMessage = async (req, res, next) => {
   }
 };
 
+const enrichSosAlertSender = (alertDoc, fallbackName = '') => {
+  const doc = alertDoc?.toObject ? alertDoc.toObject() : { ...alertDoc };
+  const resolvedName =
+    doc.sender?.fullName ||
+    doc.senderName ||
+    fallbackName ||
+    doc.sender?.email ||
+    doc.senderEmail ||
+    (doc._id ? `Citizen #${String(doc._id).slice(-4)}` : 'Citizen');
+  doc.senderName = resolvedName;
+  if (!doc.sender || !doc.sender.fullName) {
+    doc.sender = {
+      ...(doc.sender || {}),
+      fullName: resolvedName,
+      email: doc.sender?.email || doc.senderEmail || ''
+    };
+  }
+  return doc;
+};
+
 /**
  * GET /api/admin/sos
  * Monitor all SOS alerts across localities (Part 4)
@@ -337,11 +359,13 @@ export const getSosAlerts = async (req, res, next) => {
     if (status) query.status = status;
     if (locality) query.locality = locality;
 
-    const alerts = await SosAlert.find(query)
+    const alertsRaw = await SosAlert.find(query)
       .populate('sender', 'fullName role verificationStatus email')
       .populate('locality', 'name areaCode')
       .populate('responders.user', 'fullName verificationStatus role')
       .sort({ createdAt: -1 });
+
+    const alerts = alertsRaw.map((a) => enrichSosAlertSender(a));
 
     res.status(200).json({
       success: true,
@@ -360,18 +384,21 @@ export const getSosConversation = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    const alert = await SosAlert.findById(id)
+    const alertRaw = await SosAlert.findById(id)
       .populate('sender', 'fullName role verificationStatus email')
       .populate('locality', 'name areaCode')
       .populate('responders.user', 'fullName verificationStatus role');
 
-    if (!alert) {
+    if (!alertRaw) {
       return res.status(404).json({ success: false, message: 'SOS alert not found.' });
     }
 
-    const messages = await SosMessage.find({ sosAlert: alert._id })
+    const messages = await SosMessage.find({ sosAlert: alertRaw._id })
       .populate('sender', 'fullName role verificationStatus')
       .sort({ createdAt: 1 });
+
+    const citizenMsg = messages.find((m) => !m.isStaff && m.sender?.fullName);
+    const alert = enrichSosAlertSender(alertRaw, citizenMsg?.sender?.fullName || '');
 
     const auditTrail = await AuditLog.find({
       resourceType: 'SosAlert',

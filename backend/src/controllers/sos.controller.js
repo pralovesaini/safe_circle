@@ -138,6 +138,13 @@ export const getActiveSos = async (req, res, next) => {
     // Public privacy filtering
     const sanitized = alerts.map((a) => {
       const doc = a.toObject();
+      if (!doc.senderName && doc.sender?.fullName) {
+        doc.senderName = doc.sender.fullName;
+      }
+      if (!doc.sender || !doc.sender.fullName) {
+        const resolved = doc.senderName || `Citizen #${String(doc._id).slice(-4)}`;
+        doc.sender = { ...(doc.sender || {}), fullName: resolved };
+      }
       const isSender = doc.sender?._id?.toString() === user._id.toString();
       if (!isStaff && !isSender) {
         // Expose only approximate coordinates in public listings
@@ -178,6 +185,13 @@ export const getSosById = async (req, res, next) => {
     }
 
     const doc = alert.toObject();
+    if (!doc.senderName && doc.sender?.fullName) {
+      doc.senderName = doc.sender.fullName;
+    }
+    if (!doc.sender || !doc.sender.fullName) {
+      const resolved = doc.senderName || `Citizen #${String(doc._id).slice(-4)}`;
+      doc.sender = { ...(doc.sender || {}), fullName: resolved };
+    }
     const isSender = doc.sender?._id?.toString() === user._id.toString();
     const isResponder = doc.responders.some(
       (r) => r.user?._id?.toString() === user._id.toString()

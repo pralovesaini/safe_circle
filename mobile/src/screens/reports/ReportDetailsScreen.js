@@ -309,13 +309,15 @@ export const ReportDetailsScreen = ({ route, navigation }) => {
               />
             )}
 
-            <AppButton
-              title="Open Locality Group Chat"
-              onPress={() => navigation.navigate('DiscussionThreads', { reportId: report._id })}
-              variant="primary"
-              size="lg"
-              icon={<Ionicons name="chatbubbles-outline" size={18} color="#FFFFFF" />}
-            />
+            {!isClosedState && (
+              <AppButton
+                title="Open Locality Group Chat"
+                onPress={() => navigation.navigate('DiscussionThreads', { reportId: report._id })}
+                variant="primary"
+                size="lg"
+                icon={<Ionicons name="chatbubbles-outline" size={18} color="#FFFFFF" />}
+              />
+            )}
           </View>
         </ScrollView>
       </SafeAreaView>

@@ -86,6 +86,8 @@ export class SosService {
     // Create SOS Alert Document
     const alert = await SosAlert.create({
       sender: user._id,
+      senderName: user.fullName || '',
+      senderEmail: user.email || '',
       locality: locality._id,
       emergencyType,
       status: SOS_STATUS.ACTIVE,
@@ -140,6 +142,7 @@ export class SosService {
           fullName: user.fullName,
           verificationStatus: user.verificationStatus
         },
+        senderName: user.fullName || '',
         locality: {
           _id: locality._id,
           name: locality.name,
@@ -289,13 +292,14 @@ export class SosService {
    * Check if user is authorized to access the dedicated SOS conversation
    */
   async verifyConversationAccess(user, sosId) {
-    const alert = await SosAlert.findById(sosId);
+    const alert = await SosAlert.findById(sosId).populate('sender', 'fullName role verificationStatus email');
     if (!alert) {
       throw new Error('SOS alert not found.');
     }
 
     const isStaff = [USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN].includes(user.role);
-    const isSender = alert.sender.toString() === user._id.toString();
+    const senderId = alert.sender?._id || alert.sender;
+    const isSender = Boolean(senderId && senderId.toString() === user._id.toString());
     const isResponder = alert.responders.some(
       (r) => r.user.toString() === user._id.toString()
     );
@@ -320,6 +324,9 @@ export class SosService {
       .sort({ createdAt: 1 });
 
     const alertDoc = alert.toObject();
+    if (!alertDoc.senderName && alertDoc.sender?.fullName) {
+      alertDoc.senderName = alertDoc.sender.fullName;
+    }
 
     // Exact coordinates restricted: only sender, authorized responders, and police/moderators see precise GPS
     if (!isSender && !isStaff && alert.status === SOS_STATUS.CLOSED) {
@@ -363,13 +370,13 @@ export class SosService {
     const io = getIO();
     if (io) {
       io.to(`sos:${alert._id}`).emit('sos_message', populated);
-      io.to(`user:${alert.sender}`).emit('sos_message', populated);
+      io.to(`user:${alert.sender?._id || alert.sender}`).emit('sos_message', populated);
       io.to('staff_sos_monitor').emit('sos_message', populated);
 
       if (!isSender) {
         const { notificationService } = await import('./notification.service.js');
         notificationService.createAndEmit({
-          recipient: alert.sender,
+          recipient: alert.sender?._id || alert.sender,
           actor: user._id,
           type: 'SOS',
           priority: 'HIGH',

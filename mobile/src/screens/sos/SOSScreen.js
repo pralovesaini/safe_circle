@@ -78,6 +78,18 @@ export const SOSScreen = ({ navigation, route }) => {
   const [emergencyPlaces, setEmergencyPlaces] = useState([]);
   const [loadingPlaces, setLoadingPlaces] = useState(false);
   const [gpsCoords, setGpsCoords] = useState(liveGpsLocation || null);
+  const [nearbyActiveSos, setNearbyActiveSos] = useState([]);
+
+  const isActiveStatus = (st) => Boolean(st && st !== 'CLOSED' && st !== 'CANCELLED');
+  const isUserInvolvedInSos = (alertDoc, u) => {
+    if (!alertDoc || !u?._id) return false;
+    const myId = String(u._id);
+    const senderId = String(alertDoc.sender?._id || alertDoc.sender || '');
+    if (senderId === myId) return true;
+    return Boolean(
+      alertDoc.responders?.some((r) => String(r.user?._id || r.user || '') === myId)
+    );
+  };
 
   const activeLat = gpsCoords?.latitude || liveGpsLocation?.latitude || selectedLocality?.centerLatitude || null;
   const activeLon = gpsCoords?.longitude || liveGpsLocation?.longitude || selectedLocality?.centerLongitude || null;
@@ -160,10 +172,34 @@ export const SOSScreen = ({ navigation, route }) => {
       dispatch(setLocationSharing(!!sharingStatus?.isEnabled));
 
       const activeList = await sosApi.getActiveSosAlerts();
-      if (activeList.length > 0 && !currentAlertRef.current) {
-        const u = userRef.current;
-        const myAlert =
-          activeList.find((a) => a.sender?._id === u?._id || a.sender === u?._id) || activeList[0];
+      const u = userRef.current;
+      const peerAlerts = activeList.filter(
+        (a) => isActiveStatus(a.status) && !isUserInvolvedInSos(a, u)
+      );
+      setNearbyActiveSos(peerAlerts);
+
+      const cur = currentAlertRef.current;
+      if (cur?._id) {
+        const matchInActive = activeList.find((a) => String(a._id) === String(cur._id));
+        if (matchInActive && isActiveStatus(matchInActive.status)) {
+          dispatch(setCurrentAlert(matchInActive));
+        } else {
+          try {
+            const detail = await sosApi.getSosById(cur._id);
+            const fresh = detail?.alert || detail;
+            if (!fresh || !isActiveStatus(fresh.status)) {
+              dispatch(clearCurrentAlert());
+            } else {
+              dispatch(setCurrentAlert(fresh));
+            }
+          } catch {
+            dispatch(clearCurrentAlert());
+          }
+        }
+      } else {
+        const myAlert = activeList.find(
+          (a) => isActiveStatus(a.status) && isUserInvolvedInSos(a, u)
+        );
         if (myAlert) {
           dispatch(setCurrentAlert(myAlert));
         }
@@ -203,6 +239,8 @@ export const SOSScreen = ({ navigation, route }) => {
     let msgInterval;
     let unsubMsg = () => {};
     let unsubAck = () => {};
+    let unsubClosed = () => {};
+    let unsubStatus = () => {};
     const alertId = currentAlert?._id;
     if (alertId) {
       loadConversation(alertId);
@@ -221,14 +259,33 @@ export const SOSScreen = ({ navigation, route }) => {
         }
       });
 
+      unsubClosed = chatSocket.on('sos_closed', (payload) => {
+        const closedId = payload?.sosId || payload?.alertId;
+        if (!closedId || String(closedId) === String(alertId)) {
+          dispatch(clearCurrentAlert());
+        }
+      });
+
+      unsubStatus = chatSocket.on('sos_status_updated', (payload) => {
+        const updId = payload?.sosId || payload?.alertId;
+        if (
+          (!updId || String(updId) === String(alertId)) &&
+          ['CLOSED', 'CANCELLED'].includes(payload?.status)
+        ) {
+          dispatch(clearCurrentAlert());
+        }
+      });
+
       msgInterval = setInterval(() => loadConversation(alertId), 8000);
     }
     return () => {
       if (msgInterval) clearInterval(msgInterval);
       unsubMsg();
       unsubAck();
+      unsubClosed();
+      unsubStatus();
     };
-  }, [currentAlert?._id]);
+  }, [currentAlert?._id, dispatch]);
 
   useEffect(() => {
     if (conversationMessages.length > 0) {
@@ -239,6 +296,10 @@ export const SOSScreen = ({ navigation, route }) => {
   const loadConversation = async (alertId) => {
     try {
       const data = await sosApi.getSosConversation(alertId);
+      if (data?.alert && !isActiveStatus(data.alert.status)) {
+        dispatch(clearCurrentAlert());
+        return;
+      }
       if (data?.messages) {
         dispatch(setConversationMessages(data.messages));
       }
@@ -246,17 +307,25 @@ export const SOSScreen = ({ navigation, route }) => {
         dispatch(setCurrentAlert(data.alert));
       }
     } catch (e) {
-      // Access error or alert closed
+      if (e?.status === 403 || e?.status === 404) {
+        dispatch(clearCurrentAlert());
+      }
     }
   };
 
   useEffect(() => {
-    if (route?.params?.openConfirm && !currentAlert) {
-      setActiveTab('SOS');
-      setShowConfirmModal(true);
+    const activeNow = Boolean(
+      currentAlert && currentAlert.status !== 'CLOSED' && currentAlert.status !== 'CANCELLED'
+    );
+    if (route?.params?.openConfirm) {
+      if (!activeNow) {
+        if (currentAlert) dispatch(clearCurrentAlert());
+        setActiveTab('SOS');
+        setShowConfirmModal(true);
+      }
       navigation.setParams({ openConfirm: false });
     }
-  }, [route?.params?.openConfirm, currentAlert, navigation]);
+  }, [route?.params?.openConfirm, currentAlert, dispatch, navigation]);
 
   // Trigger SOS alert immediately with non-blocking GPS lookup (max 2s cap)
   const handleTriggerSos = async () => {
@@ -553,7 +622,7 @@ export const SOSScreen = ({ navigation, route }) => {
         /* ================= EDGE-TO-EDGE ACTIVE SOS LIVE DISPATCH CHAT ================= */
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
         >
           {/* Compact Emergency Status Bar */}
@@ -705,6 +774,27 @@ export const SOSScreen = ({ navigation, route }) => {
         ) : (
           /* ================= SOS TAB ================= */
           <View>
+            {nearbyActiveSos.length > 0 && (
+              <AppCard style={{ marginBottom: 14, borderColor: colors.emergency + '55', borderWidth: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[typography.subtitle, { color: colors.emergency }]}>
+                      🚨 Neighbor SOS Active Nearby
+                    </Text>
+                    <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]} numberOfLines={2}>
+                      {nearbyActiveSos[0]?.sender?.fullName || nearbyActiveSos[0]?.senderName || 'Community Member'} •{' '}
+                      {(nearbyActiveSos[0]?.emergencyType || 'EMERGENCY').replace(/_/g, ' ')}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => dispatch(setCurrentAlert(nearbyActiveSos[0]))}
+                    style={[styles.headerPillBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Open / Assist</Text>
+                  </TouchableOpacity>
+                </View>
+              </AppCard>
+            )}
             {/* Idle / Ready SOS Trigger Button */}
             <View style={styles.triggerArea}>
                 <Text style={[typography.h2, { color: colors.textPrimary, textAlign: 'center', marginBottom: 6 }]}>

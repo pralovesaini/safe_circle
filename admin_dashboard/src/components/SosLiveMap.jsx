@@ -170,7 +170,11 @@ export default function SosLiveMap({
         iconAnchor: [0, 0]
       });
 
-      const senderName = s.sender?.fullName || 'SafeCircle Citizen';
+      const senderName =
+        s.sender?.fullName ||
+        s.senderName ||
+        s.sender?.email ||
+        (s._id ? `Citizen #${String(s._id).slice(-4)}` : 'Citizen');
       const localityLabel = s.locality?.name || s.approximateLocation?.address || 'City Area';
       const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lon}`;
 

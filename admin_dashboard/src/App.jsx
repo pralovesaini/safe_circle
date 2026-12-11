@@ -113,6 +113,14 @@ export default function App() {
   const [sendingSosReply, setSendingSosReply] = useState(false);
   const [focusedSosId, setFocusedSosId] = useState(null);
   const [sosMapFilter, setSosMapFilter] = useState('ACTIVE');
+  const [sosThreadFilter, setSosThreadFilter] = useState('LIVE');
+  const [showArchivedTranscript, setShowArchivedTranscript] = useState(false);
+
+  const getSosSenderName = (s) =>
+    s?.sender?.fullName ||
+    s?.senderName ||
+    s?.sender?.email ||
+    (s?._id ? `Citizen #${String(s._id).slice(-4)}` : 'Citizen');
 
   // Police stations state
   const [stations, setStations] = useState([]);
@@ -302,12 +310,23 @@ export default function App() {
         ]);
         if (sosRes?.alerts) setSosAlerts(sosRes.alerts);
         if (ovRes) setOverviewData(ovRes);
-        if (convoRes) setConvoDetails(convoRes);
+        if (convoRes) {
+          if (
+            sosThreadFilter === 'LIVE' &&
+            ['CLOSED', 'CANCELLED'].includes(convoRes.alert?.status)
+          ) {
+            setSelectedSosConvo(null);
+            setConvoDetails(null);
+            setShowArchivedTranscript(false);
+          } else {
+            setConvoDetails(convoRes);
+          }
+        }
       } catch (e) {}
     };
     const timer = setInterval(pollLive, 4000);
     return () => clearInterval(timer);
-  }, [user, activeTab, selectedSosConvo]);
+  }, [user, activeTab, selectedSosConvo, sosThreadFilter]);
 
   const handleLogin = async (e) => {
     e?.preventDefault();
@@ -503,6 +522,7 @@ export default function App() {
 
   const openEmergencyConvo = async (alertId) => {
     setSelectedSosConvo(alertId);
+    setShowArchivedTranscript(false);
     try {
       const data = await api.getSosConversation(alertId);
       setConvoDetails(data);
@@ -544,7 +564,15 @@ export default function App() {
       await api.closeSosAlert(sosId);
       showNotification('SOS emergency marked as CLOSED.');
       fetchTabData(activeTab);
-      if (selectedSosConvo === sosId) openEmergencyConvo(sosId);
+      if (selectedSosConvo === sosId) {
+        if (sosThreadFilter === 'LIVE') {
+          setSelectedSosConvo(null);
+          setConvoDetails(null);
+          setShowArchivedTranscript(false);
+        } else {
+          openEmergencyConvo(sosId);
+        }
+      }
     } catch (err) {
       setError(err.response?.data?.message || err.message);
     }
@@ -553,16 +581,19 @@ export default function App() {
   const activeSosAlerts = sosAlerts.filter((a) =>
     ['ACTIVE', 'RESPONDER_ACKNOWLEDGED', 'ASSISTANCE_IN_PROGRESS'].includes(a.status)
   );
+  const closedSosAlerts = sosAlerts.filter((a) =>
+    ['CLOSED', 'CANCELLED'].includes(a.status)
+  );
 
-  // Auto-select latest SOS thread when visiting Emergency Threads tab if none selected
+  // Auto-select latest LIVE SOS thread when visiting Emergency Threads tab if none selected
   useEffect(() => {
-    if (activeTab === 'emergency_convos' && !selectedSosConvo && sosAlerts.length > 0) {
-      const firstActive = activeSosAlerts[0] || sosAlerts[0];
+    if (activeTab === 'emergency_convos' && !selectedSosConvo && sosThreadFilter === 'LIVE' && activeSosAlerts.length > 0) {
+      const firstActive = activeSosAlerts[0];
       if (firstActive?._id) {
         openEmergencyConvo(firstActive._id);
       }
     }
-  }, [activeTab, selectedSosConvo, sosAlerts]);
+  }, [activeTab, selectedSosConvo, sosThreadFilter, activeSosAlerts.length]);
 
   useEffect(() => {
     if (convoDetails?.messages?.length > 0) {
@@ -830,7 +861,7 @@ export default function App() {
                           key={s._id}
                           className={`p-3 rounded-xl border space-y-2 transition ${
                             focusedSosId === s._id
-                              ? 'bg-[#FFF0F3] border-[#CA2851] ring-1 ring-[#CA2851]'
+                              ? 'bg-[#CA2851]/15 border-[#CA2851] ring-1 ring-[#CA2851]'
                               : 'sc-card-soft'
                           }`}
                         >
@@ -845,7 +876,7 @@ export default function App() {
 
                           <div className="text-[11px] sc-text-2 space-y-0.5">
                             <p className="font-semibold sc-text">
-                              Citizen: {s.sender?.fullName || 'SafeCircle User'}
+                              Citizen: {getSosSenderName(s)}
                             </p>
                             <p className="sc-muted">
                               Area: {s.locality?.name || s.approximateLocation?.address || 'City Area'}
@@ -1108,8 +1139,8 @@ export default function App() {
 
                         <div className="text-xs space-y-1">
                           <p className="sc-text font-semibold">
-                            Citizen: {s.sender?.fullName || 'SafeCircle User'}{' '}
-                            <span className="sc-muted font-normal">({s.sender?.email || 'No email'})</span>
+                            Citizen: {getSosSenderName(s)}{' '}
+                            <span className="sc-muted font-normal">({s.sender?.email || s.senderEmail || 'No email'})</span>
                           </p>
                           <p className="sc-muted">
                             Locality: <span className="sc-text font-medium">{s.locality?.name || s.approximateLocation?.address || 'City Area'}</span>
@@ -1156,15 +1187,18 @@ export default function App() {
                                 🗺️ Directions
                               </a>
                             )}
-                            <button
-                              onClick={() => {
-                                setActiveTab('emergency_convos');
-                                openEmergencyConvo(s._id);
-                              }}
-                              className="px-2.5 py-1 sc-marple-btn rounded-lg text-xs font-semibold"
-                            >
-                              💬 Communicate →
-                            </button>
+                            {isActive && (
+                              <button
+                                onClick={() => {
+                                  setActiveTab('emergency_convos');
+                                  setSosThreadFilter('LIVE');
+                                  openEmergencyConvo(s._id);
+                                }}
+                                className="px-2.5 py-1 sc-marple-btn rounded-lg text-xs font-semibold"
+                              >
+                                💬 Communicate →
+                              </button>
+                            )}
                             {isActive && (
                               <button
                                 onClick={() => handleResolveSos(s._id)}
@@ -1209,21 +1243,53 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                 {/* Left Thread List */}
                 <div className="lg:col-span-4 sc-card rounded-2xl overflow-hidden flex flex-col min-h-[560px] max-h-[75vh]">
-                  <div className="px-4 py-3.5 border-b border-[var(--sc-border)] flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider sc-text-2">
-                      Incident Threads ({sosAlerts.length})
-                    </span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#CA2851] border border-[#FF6766]/30">
-                      {activeSosAlerts.length} Live
-                    </span>
+                  <div className="px-4 py-3.5 border-b border-[var(--sc-border)] space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider sc-text-2">
+                        Incident Threads ({sosThreadFilter === 'LIVE' ? activeSosAlerts.length : closedSosAlerts.length})
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#CA2851] border border-[#FF6766]/30">
+                        {activeSosAlerts.length} Live
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl sc-card-soft">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSosThreadFilter('LIVE');
+                          setSelectedSosConvo(null);
+                          setConvoDetails(null);
+                          setShowArchivedTranscript(false);
+                        }}
+                        className={`py-1.5 rounded-lg text-[11px] font-bold transition ${
+                          sosThreadFilter === 'LIVE' ? 'sc-marple-btn' : 'sc-muted'
+                        }`}
+                      >
+                        Live ({activeSosAlerts.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSosThreadFilter('ARCHIVED');
+                          setSelectedSosConvo(null);
+                          setConvoDetails(null);
+                          setShowArchivedTranscript(false);
+                        }}
+                        className={`py-1.5 rounded-lg text-[11px] font-bold transition ${
+                          sosThreadFilter === 'ARCHIVED' ? 'sc-marple-btn' : 'sc-muted'
+                        }`}
+                      >
+                        Closed ({closedSosAlerts.length})
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex-1 overflow-y-auto divide-y divide-[var(--sc-border)]">
-                    {sosAlerts.map((s) => {
+                    {(sosThreadFilter === 'LIVE' ? activeSosAlerts : closedSosAlerts).map((s) => {
                       const isSelected = selectedSosConvo === s._id;
                       const isLive = ['ACTIVE', 'RESPONDER_ACKNOWLEDGED', 'ASSISTANCE_IN_PROGRESS'].includes(s.status);
                       const typeInfo = formatSosTypeLabel(s.emergencyType);
-                      const senderName = s.sender?.fullName || 'SafeCircle Citizen';
+                      const senderName = getSosSenderName(s);
                       return (
                         <button
                           key={s._id}
@@ -1231,7 +1297,7 @@ export default function App() {
                           onClick={() => openEmergencyConvo(s._id)}
                           className={`w-full text-left p-4 flex items-start gap-3 transition ${
                             isSelected
-                              ? 'bg-[#FFF0F3]/80 border-l-4 border-l-[#CA2851]'
+                              ? 'bg-[#CA2851]/15 border-l-4 border-l-[#CA2851]'
                               : 'sc-row-hover'
                           }`}
                         >
@@ -1239,7 +1305,7 @@ export default function App() {
                             className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm"
                             style={{ background: 'var(--sc-gradient-sunset)' }}
                           >
-                            {senderName[0]?.toUpperCase() || 'S'}
+                            {senderName[0]?.toUpperCase() || 'C'}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
@@ -1275,11 +1341,17 @@ export default function App() {
                       );
                     })}
 
-                    {sosAlerts.length === 0 && (
+                    {(sosThreadFilter === 'LIVE' ? activeSosAlerts : closedSosAlerts).length === 0 && (
                       <div className="p-8 text-center sc-muted text-xs space-y-2">
-                        <div className="text-3xl">📡</div>
-                        <p className="font-semibold sc-text">No Emergency Threads</p>
-                        <p>Active SOS dispatches appear here automatically.</p>
+                        <div className="text-3xl">{sosThreadFilter === 'LIVE' ? '🛡️' : '📦'}</div>
+                        <p className="font-semibold sc-text">
+                          {sosThreadFilter === 'LIVE' ? 'No Live SOS Threads' : 'No Closed Threads'}
+                        </p>
+                        <p>
+                          {sosThreadFilter === 'LIVE'
+                            ? 'All active emergencies have been resolved or closed.'
+                            : 'Resolved and cancelled SOS threads appear here.'}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1296,12 +1368,12 @@ export default function App() {
                             className="w-11 h-11 rounded-full flex items-center justify-center text-white font-extrabold text-base shrink-0 shadow-sm"
                             style={{ background: 'var(--sc-gradient-sunset)' }}
                           >
-                            {(convoDetails.alert?.sender?.fullName || 'C')[0].toUpperCase()}
+                            {getSosSenderName(convoDetails.alert)[0]?.toUpperCase() || 'C'}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-sm font-bold sc-text truncate">
-                                {convoDetails.alert?.sender?.fullName || 'SafeCircle Citizen'}
+                                {getSosSenderName(convoDetails.alert)}
                               </h3>
                               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFF0F2] text-[#CA2851] border border-[#FF6766]/40">
                                 SOS #{selectedSosConvo.slice(-6)}
@@ -1350,125 +1422,161 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Full-Flex Airy Chat Canvas */}
-                      <div className="flex-1 overflow-y-auto sc-chat-canvas p-5 space-y-3 flex flex-col">
-                        {convoDetails.messages?.length > 0 ? (
-                          convoDetails.messages.map((m) => {
-                            const isSystem = ['SYSTEM_UPDATE', 'ALERT_BROADCAST'].includes(m.messageType);
-                            const isAuthority =
-                              ['POLICE_ADMIN', 'MODERATOR'].includes(m.sender?.role) || m.isStaff;
-
-                            if (isSystem) {
-                              return (
-                                <div
-                                  key={m._id}
-                                  className="self-center max-w-xl w-full bg-[#FFE3B3]/45 border border-[#FFB173] rounded-2xl px-4 py-2.5 text-xs"
-                                >
-                                  <div className="flex items-center justify-between gap-2 mb-0.5">
-                                    <span className="font-extrabold text-[#CA2851] uppercase tracking-wide text-[10px]">
-                                      🛡️ {m.messageType === 'ALERT_BROADCAST' ? 'Official SOS Broadcast' : 'Dispatch System Update'}
-                                    </span>
-                                    <span className="text-[10px] sc-muted">
-                                      {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                    </span>
-                                  </div>
-                                  <p className="sc-text font-medium leading-relaxed">{m.text || m.content || m.message}</p>
-                                </div>
-                              );
-                            }
-
-                            return (
-                              <div
-                                key={m._id}
-                                className={`max-w-[78%] flex flex-col ${isAuthority ? 'self-end items-end' : 'self-start items-start'}`}
-                              >
-                                <div className="flex items-center gap-1.5 mb-1 px-1 text-[11px]">
-                                  <span className={`font-bold ${isAuthority ? 'text-[#CA2851]' : 'sc-text-2'}`}>
-                                    {m.sender?.fullName || (isAuthority ? 'Dispatch Officer' : 'Citizen')}
-                                  </span>
-                                  {isAuthority && (
-                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#CA2851] text-white uppercase">
-                                      {m.sender?.role === 'POLICE_ADMIN' ? 'Police' : 'Mod'}
-                                    </span>
-                                  )}
-                                  <span className="sc-muted text-[10px]">
-                                    {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                  </span>
-                                </div>
-                                <div
-                                  className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
-                                    isAuthority
-                                      ? 'sc-bubble-staff rounded-br-sm'
-                                      : 'sc-bubble-peer rounded-bl-sm'
-                                  }`}
-                                >
-                                  <p>{m.text || m.content || m.message}</p>
-                                </div>
-                              </div>
-                            );
-                          })
-                        ) : (
-                          <div className="flex-1 flex flex-col items-center justify-center sc-muted text-xs space-y-2 py-12">
-                            <div className="text-3xl">💬</div>
-                            <p className="font-semibold sc-text">Dispatch Channel Ready</p>
-                            <p>Send immediate instructions or reassurance to the citizen.</p>
+                      {['CLOSED', 'CANCELLED'].includes(convoDetails.alert?.status) && !showArchivedTranscript ? (
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3 sc-chat-canvas">
+                          <div className="w-14 h-14 rounded-full flex items-center justify-center bg-emerald-500/15 text-emerald-500 text-2xl">
+                            ✓
                           </div>
-                        )}
-                        <div ref={chatEndRef} />
-                      </div>
-
-                      {/* Quick Presets + IME-Safe Composer */}
-                      {['CLOSED', 'CANCELLED'].includes(convoDetails.alert?.status) ? (
-                        <div className="p-4 border-t border-[var(--sc-border)] bg-[var(--sc-surface-soft)] text-xs sc-muted text-center font-medium">
-                          🔒 This SOS incident is {convoDetails.alert?.status} — messaging is archived.
+                          <p className="text-sm font-bold sc-text">
+                            Incident {convoDetails.alert?.status} — Police Chat Closed
+                          </p>
+                          <p className="text-xs sc-muted max-w-md">
+                            This SOS alert has been resolved/closed. Live police dispatch messaging is disabled.
+                          </p>
+                          <div className="flex items-center gap-2 pt-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowArchivedTranscript(true)}
+                              className="px-3.5 py-1.5 sc-btn-soft rounded-xl text-xs font-semibold"
+                            >
+                              View Archived Transcript
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSosThreadFilter('LIVE');
+                                setSelectedSosConvo(null);
+                                setConvoDetails(null);
+                              }}
+                              className="px-3.5 py-1.5 sc-marple-btn rounded-xl text-xs font-semibold"
+                            >
+                              Back to Live Threads
+                            </button>
+                          </div>
                         </div>
                       ) : (
-                        <div className="p-3.5 border-t border-[var(--sc-border)] space-y-2.5">
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              '🚓 Patrol unit dispatched — ETA 5 mins',
-                              '🛡️ Stay in a well-lit spot, we are tracking your SOS',
-                              '📞 Keep your phone line open, help is arriving'
-                            ].map((preset) => (
-                              <button
-                                key={preset}
-                                type="button"
-                                onClick={() => setSosReplyInput(preset)}
-                                className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FFE3B3]/55 hover:bg-[#FFB173]/40 text-[#9E1B3D] border border-[#FFB173]/60 transition"
-                              >
-                                {preset}
-                              </button>
-                            ))}
+                        <>
+                          {/* Full-Flex Airy Chat Canvas */}
+                          <div className="flex-1 overflow-y-auto sc-chat-canvas p-5 space-y-3 flex flex-col">
+                            {convoDetails.messages?.length > 0 ? (
+                              convoDetails.messages.map((m) => {
+                                const isSystem = ['SYSTEM_UPDATE', 'ALERT_BROADCAST'].includes(m.messageType);
+                                const isAuthority =
+                                  ['POLICE_ADMIN', 'MODERATOR'].includes(m.sender?.role) || m.isStaff;
+
+                                if (isSystem) {
+                                  return (
+                                    <div
+                                      key={m._id}
+                                      className="self-center max-w-xl w-full bg-[#FFE3B3]/45 border border-[#FFB173] rounded-2xl px-4 py-2.5 text-xs"
+                                    >
+                                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                                        <span className="font-extrabold text-[#CA2851] uppercase tracking-wide text-[10px]">
+                                          🛡️ {m.messageType === 'ALERT_BROADCAST' ? 'Official SOS Broadcast' : 'Dispatch System Update'}
+                                        </span>
+                                        <span className="text-[10px] sc-muted">
+                                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        </span>
+                                      </div>
+                                      <p className="sc-text font-medium leading-relaxed">{m.text || m.content || m.message}</p>
+                                    </div>
+                                  );
+                                }
+
+                                return (
+                                  <div
+                                    key={m._id}
+                                    className={`max-w-[78%] flex flex-col ${isAuthority ? 'self-end items-end' : 'self-start items-start'}`}
+                                  >
+                                    <div className="flex items-center gap-1.5 mb-1 px-1 text-[11px]">
+                                      <span className={`font-bold ${isAuthority ? 'text-[#CA2851]' : 'sc-text-2'}`}>
+                                        {m.sender?.fullName || (isAuthority ? 'Dispatch Officer' : getSosSenderName(convoDetails.alert))}
+                                      </span>
+                                      {isAuthority && (
+                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#CA2851] text-white uppercase">
+                                          {m.sender?.role === 'POLICE_ADMIN' ? 'Police' : 'Mod'}
+                                        </span>
+                                      )}
+                                      <span className="sc-muted text-[10px]">
+                                        {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                    </div>
+                                    <div
+                                      className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                                        isAuthority
+                                          ? 'sc-bubble-staff rounded-br-sm'
+                                          : 'sc-bubble-peer rounded-bl-sm'
+                                      }`}
+                                    >
+                                      <p>{m.text || m.content || m.message}</p>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            ) : (
+                              <div className="flex-1 flex flex-col items-center justify-center sc-muted text-xs space-y-2 py-12">
+                                <div className="text-3xl">💬</div>
+                                <p className="font-semibold sc-text">Dispatch Channel Ready</p>
+                                <p>Send immediate instructions or reassurance to the citizen.</p>
+                              </div>
+                            )}
+                            <div ref={chatEndRef} />
                           </div>
 
-                          <form onSubmit={handleSendSosReply} className="flex items-end gap-2.5">
-                            <label htmlFor="sos-dispatch-input" className="sr-only">
-                              Police dispatch message
-                            </label>
-                            <textarea
-                              id="sos-dispatch-input"
-                              rows={1}
-                              value={sosReplyInput}
-                              onChange={(e) => setSosReplyInput(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                  if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
-                                  e.preventDefault();
-                                  handleSendSosReply(e);
-                                }
-                              }}
-                              placeholder="Type dispatch message to citizen (Enter to send)..."
-                              className="flex-1 px-4 py-2.5 sc-input rounded-2xl text-sm resize-none leading-snug"
-                            />
-                            <button
-                              type="submit"
-                              disabled={sendingSosReply || !sosReplyInput.trim()}
-                              className="px-5 py-2.5 sc-marple-btn text-xs font-bold rounded-full disabled:opacity-45 shrink-0"
-                            >
-                              {sendingSosReply ? 'Sending...' : 'Send Dispatch ➤'}
-                            </button>
-                          </form>
-                        </div>
+                          {/* Quick Presets + IME-Safe Composer */}
+                          {['CLOSED', 'CANCELLED'].includes(convoDetails.alert?.status) ? (
+                            <div className="p-4 border-t border-[var(--sc-border)] bg-[var(--sc-surface-soft)] text-xs sc-muted text-center font-medium">
+                              🔒 This SOS incident is {convoDetails.alert?.status} — messaging is archived.
+                            </div>
+                          ) : (
+                            <div className="p-3.5 border-t border-[var(--sc-border)] space-y-2.5">
+                              <div className="flex flex-wrap gap-1.5">
+                                {[
+                                  '🚓 Patrol unit dispatched — ETA 5 mins',
+                                  '🛡️ Stay in a well-lit spot, we are tracking your SOS',
+                                  '📞 Keep your phone line open, help is arriving'
+                                ].map((preset) => (
+                                  <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => setSosReplyInput(preset)}
+                                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FFE3B3]/55 hover:bg-[#FFB173]/40 text-[#9E1B3D] border border-[#FFB173]/60 transition"
+                                  >
+                                    {preset}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <form onSubmit={handleSendSosReply} className="flex items-end gap-2.5">
+                                <label htmlFor="sos-dispatch-input" className="sr-only">
+                                  Police dispatch message
+                                </label>
+                                <textarea
+                                  id="sos-dispatch-input"
+                                  rows={1}
+                                  value={sosReplyInput}
+                                  onChange={(e) => setSosReplyInput(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+                                      e.preventDefault();
+                                      handleSendSosReply(e);
+                                    }
+                                  }}
+                                  placeholder="Type dispatch message to citizen (Enter to send)..."
+                                  className="flex-1 px-4 py-2.5 sc-input rounded-2xl text-sm resize-none leading-snug"
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={sendingSosReply || !sosReplyInput.trim()}
+                                  className="px-5 py-2.5 sc-marple-btn text-xs font-bold rounded-full disabled:opacity-45 shrink-0"
+                                >
+                                  {sendingSosReply ? 'Sending...' : 'Send Dispatch ➤'}
+                                </button>
+                              </form>
+                            </div>
+                          )}
+                        </>
                       )}
                     </>
                   ) : (
