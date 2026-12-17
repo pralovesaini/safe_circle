@@ -72,7 +72,7 @@ export const locationService = {
   getCurrentPosition: async ({ allowIpFallback = true } = {}) => {
     const perm = await locationService.requestPermission();
 
-    // 1A. Native GPS via expo-location (strict 4s timeout so SOS/map never hang indoors)
+    // 1A. Native GPS via expo-location (8s timeout + cached last-known fallback so indoors works smoothly)
     if (Platform.OS !== 'web' && perm.granted) {
       try {
         let coords = null;
@@ -81,14 +81,14 @@ export const locationService = {
             accuracy: Location.Accuracy.Balanced
           });
           const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('GPS lookup timed out')), 4000)
+            setTimeout(() => reject(new Error('GPS lookup timed out')), 8000)
           );
           const current = await Promise.race([gpsPromise, timeoutPromise]);
           coords = current?.coords;
         } catch (highAccErr) {
           const lastKnown = await Location.getLastKnownPositionAsync({
-            maxAge: 300000,
-            requiredAccuracy: 1000
+            maxAge: 600000,
+            requiredAccuracy: 2000
           }).catch(() => null);
           coords = lastKnown?.coords;
         }

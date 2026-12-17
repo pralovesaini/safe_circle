@@ -1,19 +1,26 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { StyleSheet, View, Text, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDispatch } from 'react-redux';
 import { useTheme } from '../../theme/ThemeContext.js';
 import { AppBackground } from '../../components/AppBackground.js';
 import { fetchCurrentUser } from '../../redux/slices/authSlice.js';
+import secureStorage from '../../services/secureStorage.js';
+import { STORAGE_KEYS } from '../../constants';
 
 export const SplashScreen = ({ navigation }) => {
   const { colors, typography } = useTheme();
   const dispatch = useDispatch();
 
   useEffect(() => {
+    let active = true;
     const initAuth = async () => {
       try {
+        const savedToken = await secureStorage.getItem(STORAGE_KEYS.AUTH_TOKEN);
+        if (!savedToken) {
+          if (active) navigation.replace('Onboarding');
+          return;
+        }
         const action = await dispatch(fetchCurrentUser());
         if (fetchCurrentUser.fulfilled.match(action)) {
           return;
@@ -22,32 +29,33 @@ export const SplashScreen = ({ navigation }) => {
         // Fallback to onboarding
       }
 
-      const timer = setTimeout(() => {
+      if (active) {
         navigation.replace('Onboarding');
-      }, 1400);
-      return () => clearTimeout(timer);
+      }
     };
 
     initAuth();
+    return () => {
+      active = false;
+    };
   }, [navigation, dispatch]);
 
   return (
     <AppBackground>
       <View style={styles.container}>
-        <LinearGradient
-          colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.logoRing}
-        >
-          <Ionicons name="shield-checkmark" size={48} color="#FFFFFF" />
-        </LinearGradient>
+        <View style={[styles.logoRing, { backgroundColor: '#FFFFFF', borderColor: colors.border, borderWidth: 1 }]}>
+          <Image
+            source={require('../../../assets/images/safecircle-logo.png')}
+            style={{ width: 120, height: 120, borderRadius: 24 }}
+            resizeMode="contain"
+          />
+        </View>
 
-        <Text style={[typography.h1, { color: colors.textPrimary, marginTop: 18, fontSize: 32 }]}>
+        <Text style={[typography.h1, { color: colors.textPrimary, marginTop: 18, fontSize: 30 }]}>
           SafeCircle
         </Text>
         <Text style={[typography.subtitle, { color: colors.textSecondary, marginTop: 6 }]}>
-          Safe Today, Strong Tomorrow
+          Safe Women. Stronger Society.
         </Text>
 
         <View style={[styles.footerBadge, { borderColor: colors.border, backgroundColor: colors.surface }]}>
@@ -69,16 +77,16 @@ const styles = StyleSheet.create({
     padding: 24
   },
   logoRing: {
-    width: 96,
-    height: 96,
-    borderRadius: 30,
+    width: 136,
+    height: 136,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#CA2851',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.16,
     shadowRadius: 16,
-    elevation: 8
+    elevation: 6
   },
   footerBadge: {
     position: 'absolute',

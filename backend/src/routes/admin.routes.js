@@ -5,6 +5,7 @@ import { USER_ROLES } from '../constants/roles.js';
 import {
   getOverview,
   getUsers,
+  getUserDetails,
   verifyUser,
   restrictUserMessaging,
   getReportedMessages,
@@ -19,18 +20,34 @@ import {
   getReports,
   updateReportStatus
 } from '../controllers/admin.controller.js';
+import {
+  authenticateKycStream,
+  getAdminKycSubmissions,
+  streamKycVideo,
+  streamKycDocument,
+  reviewKycSubmission
+} from '../controllers/kyc.controller.js';
 
 const router = Router();
+
+// Stream KYC video & document photo (supports Bearer token OR ?token= for HTML5 <video>/<img>; enforces POLICE_ADMIN/MODERATOR role)
+router.get('/kyc/:id/video', authenticateKycStream, streamKycVideo);
+router.get('/kyc/:id/document', authenticateKycStream, streamKycDocument);
 
 // Strictly protect all admin routes: must be authenticated and have MODERATOR or POLICE_ADMIN role
 router.use(authenticateUser);
 router.use(authorizeRoles(USER_ROLES.MODERATOR, USER_ROLES.POLICE_ADMIN));
+
+// Video KYC Police Review Queue
+router.get('/kyc', getAdminKycSubmissions);
+router.patch('/kyc/:id/review', reviewKycSubmission);
 
 // 1. Overview & Stats
 router.get('/overview', getOverview);
 
 // 2. User Management & Verification (Part 2)
 router.get('/users', getUsers);
+router.get('/users/:id/details', getUserDetails);
 router.patch('/users/:id/verify', verifyUser);
 router.patch('/users/:id/restrict', restrictUserMessaging);
 

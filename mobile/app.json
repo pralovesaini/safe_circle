@@ -10,7 +10,9 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "SafeCircle uses your location to show nearby police stations, hospitals, and broadcast emergency SOS alerts."
+        "NSLocationWhenInUseUsageDescription": "SafeCircle uses your location to show nearby police stations, hospitals, and broadcast emergency SOS alerts.",
+        "NSCameraUsageDescription": "SafeCircle uses your camera to record a short Video KYC verification clip for Police approval.",
+        "NSMicrophoneUsageDescription": "SafeCircle uses your microphone during Video KYC so you can speak your verification code."
       }
     },
     "android": {
@@ -18,7 +20,9 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "CAMERA",
+        "RECORD_AUDIO"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -41,11 +45,24 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow SafeCircle to record your Video KYC verification.",
+          "microphonePermission": "Allow SafeCircle to record audio for your Video KYC phrase."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow SafeCircle to record your Video KYC using the device camera."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160
         }
       ]
     ],

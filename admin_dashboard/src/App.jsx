@@ -54,6 +54,7 @@ export default function App() {
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('safecircle_admin_theme_v2') || 'light');
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const chatEndRef = useRef(null);
@@ -90,13 +91,21 @@ export default function App() {
   // Clusters state
   const [clusters, setClusters] = useState([]);
 
-  // Users state
+  // Users & Video KYC state
   const [usersList, setUsersList] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [userVerificationFilter, setUserVerificationFilter] = useState('ALL');
   const [selectedUserToRestrict, setSelectedUserToRestrict] = useState(null);
   const [restrictMinutes, setRestrictMinutes] = useState(60);
   const [restrictReason, setRestrictReason] = useState('Repeated inappropriate messages');
+  const [kycSubmissions, setKycSubmissions] = useState([]);
+  const [pendingKycCount, setPendingKycCount] = useState(0);
+  const [kycFilter, setKycFilter] = useState('PENDING');
+  const [selectedKyc, setSelectedKyc] = useState(null);
+  const [kycReviewNotes, setKycReviewNotes] = useState('');
+  const [submittingKycReview, setSubmittingKycReview] = useState(false);
+  const [selectedUserDetails, setSelectedUserDetails] = useState(null);
+  const [loadingUserDetails, setLoadingUserDetails] = useState(false);
 
   // Notices state
   const [notices, setNotices] = useState([]);
@@ -253,6 +262,9 @@ export default function App() {
           api.getPoliceStations()
         ]);
         setOverviewData(ov);
+        if (typeof ov?.stats?.pendingKycCount === 'number') {
+          setPendingKycCount(ov.stats.pendingKycCount);
+        }
         if (sosData?.alerts) setSosAlerts(sosData.alerts);
         if (stData?.stations) setStations(stData.stations);
       } else if (tab === 'reports') {
@@ -266,8 +278,15 @@ export default function App() {
         if (userVerificationFilter !== 'ALL') {
           params.verificationStatus = userVerificationFilter;
         }
-        const data = await api.getUsers(params);
+        const [data, kycData] = await Promise.all([
+          api.getUsers(params),
+          api.getKycSubmissions({ status: kycFilter })
+        ]);
         setUsersList(data?.users || []);
+        setKycSubmissions(kycData?.submissions || []);
+        if (typeof kycData?.pendingCount === 'number') {
+          setPendingKycCount(kycData.pendingCount);
+        }
       } else if (tab === 'notices') {
         const data = await api.getNotices({});
         setNotices(data?.notices || []);
@@ -288,7 +307,7 @@ export default function App() {
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to load ' + tab);
     }
-  }, [userSearch, userVerificationFilter]);
+  }, [userSearch, userVerificationFilter, kycFilter]);
 
   useEffect(() => {
     if (user) {
@@ -451,6 +470,44 @@ export default function App() {
       fetchTabData('users');
     } catch (err) {
       setError(err.response?.data?.message || err.message);
+    }
+  };
+
+  const handleReviewKyc = async (decision) => {
+    if (!selectedKyc) return;
+    const notes = kycReviewNotes.trim();
+    if (decision === 'REJECTED' && !notes) {
+      setError('Please enter a clear reason before rejecting a Video KYC submission.');
+      return;
+    }
+    try {
+      setSubmittingKycReview(true);
+      await api.reviewKycSubmission(selectedKyc._id, decision, notes);
+      showNotification(
+        decision === 'APPROVED'
+          ? `Police Verified: ${selectedKyc.fullName} is now a VERIFIED citizen`
+          : `Video KYC rejected for ${selectedKyc.fullName}`
+      );
+      setSelectedKyc(null);
+      setKycReviewNotes('');
+      fetchTabData('users');
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to review KYC');
+    } finally {
+      setSubmittingKycReview(false);
+    }
+  };
+
+  const handleInspectUser = async (userId) => {
+    if (!userId) return;
+    try {
+      setLoadingUserDetails(true);
+      const data = await api.getUserDetails(userId);
+      setSelectedUserDetails(data);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to load user KYC details');
+    } finally {
+      setLoadingUserDetails(false);
     }
   };
 
@@ -627,12 +684,11 @@ export default function App() {
             </button>
           </div>
           <div className="text-center mb-7">
-            <div
-              className="inline-flex items-center justify-center w-16 h-16 rounded-2xl text-white font-extrabold text-2xl mb-4 shadow-lg"
-              style={{ background: 'var(--sc-gradient-sunset)' }}
-            >
-              SC
-            </div>
+            <img
+              src="/safecircle-logo.png"
+              alt="SafeCircle"
+              className="w-20 h-20 mx-auto mb-3 rounded-2xl object-contain shadow-md bg-white p-1 border border-[var(--sc-border)]"
+            />
             <h1 className="text-2xl font-bold tracking-tight sc-text">
               SafeCircle Command Console
             </h1>
@@ -690,45 +746,52 @@ export default function App() {
   return (
     <div className="min-h-screen sc-shell flex flex-col font-sans">
       {/* Top Header */}
-      <header className="sc-header px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
-        <div className="flex items-center space-x-3">
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-white shadow-md"
-            style={{ background: 'var(--sc-gradient-sunset)' }}
+      <header className="sc-header px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 sticky top-0 z-40">
+        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="lg:hidden px-2.5 py-1.5 sc-btn-soft rounded-xl text-sm font-bold"
+            aria-label="Toggle navigation menu"
           >
-            SC
-          </div>
-          <div>
-            <h1 className="text-base font-bold tracking-tight sc-text flex items-center gap-2">
-              SafeCircle Police &amp; Moderator Command
+            ☰
+          </button>
+          <img
+            src="/safecircle-logo.png"
+            alt="SafeCircle"
+            className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shadow-sm border border-[var(--sc-border)] shrink-0"
+          />
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-bold tracking-tight sc-text flex flex-wrap items-center gap-1.5 sm:gap-2 truncate">
+              <span className="truncate">SafeCircle Police &amp; Moderator</span>
               {activeSosAlerts.length > 0 && (
-                <span className="text-[10px] uppercase font-extrabold bg-[#CA2851] text-white px-2.5 py-0.5 rounded-full animate-pulse shadow-sm">
+                <span className="text-[10px] uppercase font-extrabold bg-[#CA2851] text-white px-2 py-0.5 rounded-full animate-pulse shadow-sm">
                   🚨 {activeSosAlerts.length} LIVE SOS
                 </span>
               )}
             </h1>
-            <p className="text-xs sc-muted">
+            <p className="text-[11px] sm:text-xs sc-muted truncate">
               Jurisdiction: <span className="sc-text font-semibold">{cityCenter?.name || 'All Jurisdictions'}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-2 sm:space-x-3">
           <button
             type="button"
             onClick={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
-            className="px-3 py-1.5 sc-btn-soft rounded-full text-xs font-semibold"
+            className="px-2.5 sm:px-3 py-1.5 sc-btn-soft rounded-full text-xs font-semibold"
             title="Switch Light / Dark theme"
           >
             {themeMode === 'light' ? '🌙 Dark' : '☀️ White'}
           </button>
-          <div className="text-right">
+          <div className="text-right hidden sm:block">
             <p className="text-xs font-semibold sc-text">{user.fullName || user.email}</p>
             <p className="text-[10px] font-bold text-[#CA2851] uppercase tracking-wider">{user.role}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="px-3 py-1.5 sc-btn-soft text-xs font-semibold rounded-lg"
+            className="px-2.5 sm:px-3 py-1.5 sc-btn-soft text-xs font-semibold rounded-lg"
           >
             Sign Out
           </button>
@@ -750,15 +813,35 @@ export default function App() {
       )}
 
       {/* Main Body */}
-      <div className="flex-1 flex overflow-hidden">
-        <aside className="w-64 sc-sidebar p-3 space-y-1 overflow-y-auto shrink-0">
-          <div className="px-3 py-2 text-[10px] font-bold sc-muted uppercase tracking-wider">
-            Command Navigation
+      <div className="flex-1 flex overflow-hidden relative">
+        {mobileMenuOpen && (
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-black/45 z-40 lg:hidden"
+          />
+        )}
+        <aside
+          className={`fixed inset-y-0 left-0 z-50 lg:static lg:z-auto w-64 sc-sidebar p-3 space-y-1 overflow-y-auto shrink-0 transform transition-transform duration-200 ${
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          }`}
+        >
+          <div className="px-3 py-2 flex items-center justify-between text-[10px] font-bold sc-muted uppercase tracking-wider">
+            <span>Command Navigation</span>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden text-xs font-bold sc-text"
+            >
+              ✕
+            </button>
           </div>
           {TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                setMobileMenuOpen(false);
+              }}
               className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition ${
                 activeTab === tab.id ? 'sc-marple-btn' : 'sc-nav-idle'
               }`}
@@ -772,11 +855,16 @@ export default function App() {
                   {activeSosAlerts.length}
                 </span>
               )}
+              {tab.id === 'users' && pendingKycCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFE3B3] text-[#9E1B3D] border border-[#FFB173]">
+                  {pendingKycCount} KYC
+                </span>
+              )}
             </button>
           ))}
         </aside>
 
-        <main className="flex-1 overflow-y-auto p-6 sc-shell">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-6 sc-shell">
           {/* TAB 1: LIVE CITY MAP & COMMAND DASHBOARD */}
           {activeTab === 'overview' && (
             <div className="space-y-5">
@@ -1922,7 +2010,116 @@ export default function App() {
 
           {/* TAB 6: USERS & VERIFICATION */}
           {activeTab === 'users' && (
-            <div className="space-y-4">
+            <div className="space-y-5">
+              {/* VIDEO KYC POLICE REVIEW QUEUE */}
+              <div className="sc-card rounded-2xl p-5 space-y-4">
+                <div className="flex flex-wrap justify-between items-center gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold sc-text flex items-center gap-2">
+                      🎥 Police Video KYC Queue
+                      {pendingKycCount > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#CA2851] text-white">
+                          {pendingKycCount} Pending Review
+                        </span>
+                      )}
+                    </h2>
+                    <p className="text-xs sc-muted">
+                      Watch citizen video recordings, verify their ID &amp; spoken KYC code, and approve or reject verification
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={kycFilter}
+                      onChange={(e) => setKycFilter(e.target.value)}
+                      className="px-3 py-1.5 sc-input rounded-xl text-xs font-medium"
+                    >
+                      <option value="PENDING">Pending Video KYC</option>
+                      <option value="APPROVED">Approved KYC</option>
+                      <option value="REJECTED">Rejected KYC</option>
+                      <option value="ALL">All Submissions</option>
+                    </select>
+                    <button
+                      onClick={() => fetchTabData('users')}
+                      className="px-3.5 py-1.5 sc-btn-soft rounded-xl text-xs font-semibold"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {kycSubmissions.length === 0 ? (
+                  <div className="p-6 text-center rounded-xl sc-card-soft text-xs sc-muted">
+                    No {kycFilter === 'ALL' ? '' : kycFilter.toLowerCase()} Video KYC submissions right now.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                    {kycSubmissions.map((kyc) => (
+                      <div key={kyc._id} className="sc-card-soft rounded-xl p-4 flex flex-col justify-between gap-3">
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-sm sc-text">{kyc.fullName}</p>
+                              <p className="text-[11px] sc-muted font-mono">{kyc.user?.email || 'Citizen'}</p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                kyc.status === 'APPROVED'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : kyc.status === 'REJECTED'
+                                  ? 'bg-rose-50 text-[#CA2851] border border-rose-200'
+                                  : 'bg-[#FFE3B3]/75 text-amber-900 border border-[#FFB173]'
+                              }`}
+                            >
+                              {kyc.status}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                            <div>
+                              <span className="sc-muted">Phone: </span>
+                              <span className="font-semibold sc-text">{kyc.phone}</span>
+                            </div>
+                            <div>
+                              <span className="sc-muted">KYC Code: </span>
+                              <span className="font-bold text-[#CA2851] font-mono">{kyc.verificationCode}</span>
+                            </div>
+                            <div>
+                              <span className="sc-muted">ID: </span>
+                              <span className="font-semibold sc-text">
+                                {kyc.idType} ({kyc.idNumberMasked})
+                              </span>
+                            </div>
+                            <div>
+                              <span className="sc-muted">Area: </span>
+                              <span className="font-semibold sc-text">{kyc.locality?.name || 'N/A'}</span>
+                            </div>
+                          </div>
+
+                          <p className="text-[11px] sc-text-2 line-clamp-2">
+                            <span className="sc-muted">Address: </span>
+                            {kyc.address}
+                          </p>
+                          <p className="text-[10px] sc-muted">
+                            Submitted: {new Date(kyc.createdAt).toLocaleString()} • Storage:{' '}
+                            <span className="font-bold sc-text">{kyc.storageProvider || 'MONGODB'}</span>
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            setSelectedKyc(kyc);
+                            setKycReviewNotes(kyc.reviewNotes || '');
+                          }}
+                          className="w-full py-2 sc-marple-btn rounded-xl text-xs font-semibold"
+                        >
+                          🎥 Watch KYC Video &amp; Review
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
                   <h2 className="text-xl font-bold sc-text">Users, Citizen Verification &amp; Restrictions</h2>
@@ -1975,10 +2172,19 @@ export default function App() {
                       const isVerified = u.verificationStatus === 'VERIFIED';
 
                       return (
-                        <tr key={u._id} className="sc-row-hover">
+                        <tr
+                          key={u._id}
+                          onClick={() => handleInspectUser(u._id)}
+                          className="sc-row-hover cursor-pointer"
+                        >
                           <td className="p-3.5">
-                            <p className="font-bold sc-text">{u.fullName || u.name}</p>
+                            <p className="font-bold sc-text hover:text-[#CA2851] transition">
+                              {u.fullName || u.name}
+                            </p>
                             <p className="text-[10px] sc-muted font-mono">{u.email}</p>
+                            <p className="text-[10px] text-[#CA2851] font-semibold mt-0.5">
+                              {u.latestKycId ? `🪪 ${u.latestKycId.idType} • Tap to view KYC details` : 'Tap for profile details'}
+                            </p>
                           </td>
                           <td className="p-3.5">
                             <span className="font-mono text-[10px] px-2.5 py-0.5 rounded-full sc-card-soft sc-text-2 font-semibold">
@@ -2006,7 +2212,37 @@ export default function App() {
                             )}
                           </td>
                           <td className="p-3.5">
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                onClick={() => handleInspectUser(u._id)}
+                                className="px-2.5 py-1 sc-btn-soft rounded-lg text-[10px] font-semibold"
+                              >
+                                👤 Details &amp; KYC
+                              </button>
+                              {u.latestKycId && (
+                                <button
+                                  onClick={async () => {
+                                    try {
+                                      const res = await api.getKycSubmissions({ status: 'ALL', limit: 100 });
+                                      const match = (res?.submissions || []).find(
+                                        (k) => String(k._id) === String(u.latestKycId?._id || u.latestKycId)
+                                      );
+                                      if (match) {
+                                        setSelectedKyc(match);
+                                        setKycReviewNotes(match.reviewNotes || '');
+                                      } else {
+                                        setError('KYC recording could not be loaded.');
+                                      }
+                                    } catch (e) {
+                                      setError(e?.message || 'Failed to load KYC video');
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 sc-marple-btn rounded-lg text-[10px] font-semibold"
+                                >
+                                  🎥 KYC Video
+                                </button>
+                              )}
+
                               {isVerified ? (
                                 <button
                                   onClick={() => handleToggleUserVerification(u, 'UNVERIFIED')}
@@ -2053,6 +2289,329 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
+
+              {selectedKyc && (
+                <div className="fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="sc-card rounded-2xl p-6 max-w-3xl w-full max-h-[92vh] overflow-y-auto space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-bold sc-text">
+                          🎥 Police Video KYC Inspection — {selectedKyc.fullName}
+                        </h3>
+                        <p className="text-xs sc-muted">
+                          Verify citizen face, ID proof, residential details, and spoken challenge code before approving
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setSelectedKyc(null)}
+                        className="px-2.5 py-1 sc-btn-soft rounded-lg text-xs font-bold"
+                      >
+                        ✕
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Left: Embedded Video Player + Uploaded Aadhaar/ID Photo */}
+                      <div className="space-y-3">
+                        <div className="rounded-xl overflow-hidden bg-black border border-[var(--sc-border)] flex flex-col items-center justify-center min-h-[220px]">
+                          <video
+                            key={selectedKyc._id}
+                            controls
+                            autoPlay
+                            playsInline
+                            className="w-full max-h-[260px] object-contain bg-black"
+                            src={api.getKycVideoUrl(selectedKyc)}
+                          />
+                        </div>
+
+                        <div className="sc-card-soft rounded-xl p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold sc-text">
+                              🪪 Uploaded {selectedKyc.idType || 'ID'} Document Photo
+                            </span>
+                            <a
+                              href={api.getKycDocumentUrl(selectedKyc)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[11px] font-bold text-[#CA2851] hover:underline"
+                            >
+                              Full View ↗
+                            </a>
+                          </div>
+                          <img
+                            src={api.getKycDocumentUrl(selectedKyc)}
+                            alt="Uploaded KYC ID Document"
+                            className="w-full max-h-[190px] object-contain rounded-lg bg-white border border-[var(--sc-border)]"
+                          />
+                          <p className="text-[10px] sc-muted">
+                            Media Storage: <span className="font-bold sc-text">{selectedKyc.storageProvider || 'MONGODB'}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Right: Citizen Submitted Details */}
+                      <div className="space-y-3">
+                        <div className="p-3.5 rounded-xl bg-[#FFE3B3]/45 border border-[#FFB173]">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#9E1B3D]">
+                            Expected Spoken Challenge Code in Video
+                          </p>
+                          <p className="text-2xl font-black font-mono tracking-widest text-[#CA2851] mt-1">
+                            {selectedKyc.verificationCode}
+                          </p>
+                        </div>
+
+                        <div className="sc-card-soft rounded-xl p-3.5 space-y-2 text-xs">
+                          <div className="flex justify-between">
+                            <span className="sc-muted">Full Name:</span>
+                            <span className="font-bold sc-text">{selectedKyc.fullName}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="sc-muted">Email:</span>
+                            <span className="font-mono sc-text">{selectedKyc.user?.email || 'N/A'}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="sc-muted">Phone:</span>
+                            <span className="font-bold sc-text">{selectedKyc.phone}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="sc-muted">ID Proof:</span>
+                            <span className="font-bold sc-text">
+                              {selectedKyc.idType} • {selectedKyc.idNumberMasked}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="sc-muted">Locality:</span>
+                            <span className="font-bold sc-text">{selectedKyc.locality?.name || 'N/A'}</span>
+                          </div>
+                          <div className="pt-1 border-t border-[var(--sc-border)]">
+                            <span className="sc-muted block mb-0.5">Address:</span>
+                            <span className="font-semibold sc-text">{selectedKyc.address}</span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold sc-text-2 block mb-1">
+                            Police Inspection Notes / Rejection Reason
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={kycReviewNotes}
+                            onChange={(e) => setKycReviewNotes(e.target.value)}
+                            placeholder="e.g. Face & Aadhaar matched spoken code SC-XXXX (required if rejecting)"
+                            className="w-full px-3 py-2 sc-input rounded-xl text-xs"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap justify-end gap-2 pt-1">
+                          <button
+                            disabled={submittingKycReview}
+                            onClick={() => handleReviewKyc('REJECTED')}
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 text-[#CA2851] border border-[#FF6766] hover:bg-rose-100 disabled:opacity-50"
+                          >
+                            ✕ Reject KYC
+                          </button>
+                          <button
+                            disabled={submittingKycReview}
+                            onClick={() => handleReviewKyc('APPROVED')}
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50"
+                          >
+                            ✓ Approve &amp; Verify Citizen
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {loadingUserDetails && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+                  <div className="sc-card rounded-2xl px-6 py-5 text-xs font-semibold sc-text">
+                    Loading citizen details &amp; recorded KYC...
+                  </div>
+                </div>
+              )}
+
+              {selectedUserDetails && (
+                <div className="fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50">
+                  <div className="sc-card rounded-2xl p-5 sm:p-6 max-w-4xl w-full max-h-[92vh] overflow-y-auto space-y-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold sc-text flex flex-wrap items-center gap-2">
+                          👤 {selectedUserDetails.user?.fullName || 'Citizen Profile'}
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              selectedUserDetails.user?.verificationStatus === 'VERIFIED'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-[#FFE3B3]/75 text-amber-900 border border-[#FFB173]'
+                            }`}
+                          >
+                            {selectedUserDetails.user?.verificationStatus || 'UNVERIFIED'}
+                          </span>
+                        </h3>
+                        <p className="text-xs sc-muted">
+                          {selectedUserDetails.user?.email} • Role: {selectedUserDetails.user?.role}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setSelectedUserDetails(null)}
+                        className="px-2.5 py-1 sc-btn-soft rounded-lg text-xs font-bold"
+                      >
+                        ✕
+                      </button>
+                    </div>
+
+                    {/* Account & Activity Summary */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                      <div className="sc-card-soft rounded-xl p-3">
+                        <p className="text-[10px] sc-muted uppercase font-bold">Locality</p>
+                        <p className="font-bold sc-text mt-0.5">
+                          {selectedUserDetails.user?.locality?.name || 'Not assigned'}
+                        </p>
+                      </div>
+                      <div className="sc-card-soft rounded-xl p-3">
+                        <p className="text-[10px] sc-muted uppercase font-bold">KYC Status</p>
+                        <p className="font-bold sc-text mt-0.5">
+                          {selectedUserDetails.user?.kycStatus || 'NOT_SUBMITTED'}
+                        </p>
+                      </div>
+                      <div className="sc-card-soft rounded-xl p-3">
+                        <p className="text-[10px] sc-muted uppercase font-bold">Incident Reports</p>
+                        <p className="font-bold sc-text mt-0.5">
+                          {selectedUserDetails.activityStats?.reportsCount ?? 0}
+                        </p>
+                      </div>
+                      <div className="sc-card-soft rounded-xl p-3">
+                        <p className="text-[10px] sc-muted uppercase font-bold">SOS Alerts Triggered</p>
+                        <p className="font-bold text-[#CA2851] mt-0.5">
+                          {selectedUserDetails.activityStats?.sosCount ?? 0}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Recorded KYC Details */}
+                    {selectedUserDetails.latestKyc ? (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="text-sm font-bold sc-text">
+                            🎥 Recorded Video KYC &amp; Submitted Document Details
+                          </h4>
+                          <span className="text-[11px] sc-muted">
+                            Submitted: {new Date(selectedUserDetails.latestKyc.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-3">
+                            <div className="rounded-xl overflow-hidden bg-black border border-[var(--sc-border)] flex items-center justify-center min-h-[210px]">
+                              <video
+                                key={selectedUserDetails.latestKyc._id}
+                                controls
+                                playsInline
+                                className="w-full max-h-[250px] object-contain bg-black"
+                                src={api.getKycVideoUrl(selectedUserDetails.latestKyc)}
+                              />
+                            </div>
+
+                            <div className="sc-card-soft rounded-xl p-3 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold sc-text">
+                                  🪪 Uploaded {selectedUserDetails.latestKyc.idType} Photo
+                                </span>
+                                <a
+                                  href={api.getKycDocumentUrl(selectedUserDetails.latestKyc)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-[11px] font-bold text-[#CA2851] hover:underline"
+                                >
+                                  Open Full Image ↗
+                                </a>
+                              </div>
+                              <img
+                                src={api.getKycDocumentUrl(selectedUserDetails.latestKyc)}
+                                alt="Uploaded KYC ID"
+                                className="w-full max-h-[180px] object-contain rounded-lg bg-white border border-[var(--sc-border)]"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-3 text-xs">
+                            <div className="p-3 rounded-xl bg-[#FFE3B3]/45 border border-[#FFB173]">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-[#9E1B3D]">
+                                Spoken KYC Challenge Code
+                              </p>
+                              <p className="text-xl font-black font-mono tracking-widest text-[#CA2851] mt-0.5">
+                                {selectedUserDetails.latestKyc.verificationCode}
+                              </p>
+                            </div>
+
+                            <div className="sc-card-soft rounded-xl p-3.5 space-y-2">
+                              <div className="flex justify-between gap-2">
+                                <span className="sc-muted">Full Legal Name:</span>
+                                <span className="font-bold sc-text text-right">{selectedUserDetails.latestKyc.fullName}</span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span className="sc-muted">Mobile Number:</span>
+                                <span className="font-bold sc-text">{selectedUserDetails.latestKyc.phone}</span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span className="sc-muted">ID Proof &amp; Number:</span>
+                                <span className="font-bold sc-text">
+                                  {selectedUserDetails.latestKyc.idType} • {selectedUserDetails.latestKyc.idNumberMasked}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span className="sc-muted">KYC Locality:</span>
+                                <span className="font-bold sc-text">
+                                  {selectedUserDetails.latestKyc.locality?.name || 'N/A'}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span className="sc-muted">Media Storage:</span>
+                                <span className="font-bold sc-text">
+                                  {selectedUserDetails.latestKyc.storageProvider || 'MONGODB'}
+                                </span>
+                              </div>
+                              <div className="pt-1 border-t border-[var(--sc-border)]">
+                                <span className="sc-muted block mb-0.5">Recorded Address:</span>
+                                <span className="font-semibold sc-text">{selectedUserDetails.latestKyc.address}</span>
+                              </div>
+                              {selectedUserDetails.latestKyc.reviewNotes && (
+                                <div className="pt-1 border-t border-[var(--sc-border)]">
+                                  <span className="sc-muted block mb-0.5">
+                                    Review Notes ({selectedUserDetails.latestKyc.status}):
+                                  </span>
+                                  <span className="font-semibold sc-text">
+                                    {selectedUserDetails.latestKyc.reviewNotes}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <button
+                                onClick={() => {
+                                  const k = selectedUserDetails.latestKyc;
+                                  setSelectedUserDetails(null);
+                                  setSelectedKyc({ ...k, user: selectedUserDetails.user });
+                                  setKycReviewNotes(k.reviewNotes || '');
+                                }}
+                                className="px-4 py-2 sc-marple-btn rounded-xl text-xs font-bold"
+                              >
+                                Approve / Reject This KYC →
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="sc-card-soft rounded-xl p-5 text-center text-xs sc-muted">
+                        This citizen has not submitted a Video KYC recording or ID document yet.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {selectedUserToRestrict && (
                 <div className="fixed inset-0 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 z-50">

@@ -73,7 +73,8 @@ class ChatSocketService {
       'sos_notification',
       'report_status_updated',
       'notice_created',
-      'new_notification'
+      'new_notification',
+      'verification_status_updated'
     ];
 
     events.forEach((event) => {

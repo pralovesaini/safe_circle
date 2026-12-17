@@ -1,4 +1,7 @@
 import express from 'express';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import cors from 'cors';
 import helmet from 'helmet';
 import { ENV } from './config/env.js';
@@ -8,13 +11,21 @@ import { notFoundHandler } from './middleware/notFoundHandler.js';
 import { mongoSanitize } from './middleware/mongoSanitize.js';
 import { globalApiLimiter } from './middleware/rateLimiter.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 
 // Trust reverse proxies (Render, Railway, Cloudflare) for accurate client IP & rate limiting
 app.set('trust proxy', 1);
 
-// Security HTTP headers
-app.use(helmet());
+// Security HTTP headers (allow Leaflet/OSM tiles, Google Fonts & Cloudinary media on hosted Police Console)
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+  })
+);
 
 // Cross-Origin Resource Sharing
 app.use(
@@ -53,6 +64,7 @@ app.get('/', (req, res) => {
     message: 'SafeCircle Backend API is active',
     version: '1.0.0',
     documentation: '/api/health',
+    policePortal: '/admin',
     emergencyHelpline: ENV.EMERGENCY_HELPLINE,
     disclaimer: 'SafeCircle is not a replacement for India emergency number 112.'
   });
@@ -61,6 +73,15 @@ app.get('/', (req, res) => {
 // Mount API router for both /api and /api/v1 conventions
 app.use('/api', apiRouter);
 app.use('/api/v1', apiRouter);
+
+// Serve built Police & Moderator Web Console at /admin (ready out-of-the-box on Render)
+const hostedAdminDir = path.resolve(__dirname, '../public/admin');
+if (fs.existsSync(hostedAdminDir)) {
+  app.use('/admin', express.static(hostedAdminDir));
+  app.get(/^\/admin(?:\/.*)?$/, (req, res) => {
+    res.sendFile(path.join(hostedAdminDir, 'index.html'));
+  });
+}
 
 // 404 handler for unrecognized routes
 app.use(notFoundHandler);

@@ -7,7 +7,8 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TouchableOpacity
+  TouchableOpacity,
+  Image
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -69,19 +70,18 @@ export const LoginScreen = ({ navigation }) => {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Cosmic Brand Header */}
+            {/* Brand Header */}
             <View style={styles.brandHeader}>
-              <LinearGradient
-                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.shieldCircle}
-              >
-                <Ionicons name="shield-checkmark" size={32} color="#FFFFFF" />
-              </LinearGradient>
+              <View style={[styles.shieldCircle, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border }]}>
+                <Image
+                  source={require('../../../assets/images/safecircle-logo.png')}
+                  style={{ width: 84, height: 84, borderRadius: 20 }}
+                  resizeMode="contain"
+                />
+              </View>
               <Text style={[typography.h1, styles.brandTitle, { color: colors.textPrimary }]}>SafeCircle</Text>
               <Text style={[typography.bodySmall, styles.brandTagline, { color: colors.textSecondary }]}>
-                Safe Today, Strong Tomorrow
+                Safe Women. Stronger Society.
               </Text>
             </View>
 
@@ -171,9 +171,9 @@ const styles = StyleSheet.create({
     marginBottom: 22
   },
   shieldCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
+    width: 96,
+    height: 96,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#CA2851',

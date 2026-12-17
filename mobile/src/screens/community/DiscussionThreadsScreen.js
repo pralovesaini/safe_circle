@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   StyleSheet,
   View,
@@ -35,8 +36,8 @@ import {
   messageDeletedReceived,
   announcementReceived
 } from '../../redux/slices/chatSlice.js';
-import { simulateVerifyAccount } from '../../redux/slices/authSlice.js';
 import { sosApi } from '../../services/sosApi.js';
+import { refreshUserProfile } from '../../redux/slices/authSlice.js';
 
 export const DiscussionThreadsScreen = ({ navigation }) => {
   const { colors, spacing } = useTheme();
@@ -75,6 +76,20 @@ export const DiscussionThreadsScreen = ({ navigation }) => {
     const sosTimer = setInterval(loadSos, 8000);
     return () => clearInterval(sosTimer);
   }, [localityId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isVerified) {
+        dispatch(refreshUserProfile());
+      }
+    }, [isVerified, dispatch])
+  );
+
+  useEffect(() => {
+    if (isVerified && localityId) {
+      chatSocket.joinGroup(localityId);
+    }
+  }, [isVerified, localityId]);
 
   useEffect(() => {
     dispatch(fetchGroupInfo());
@@ -128,19 +143,8 @@ export const DiscussionThreadsScreen = ({ navigation }) => {
     }
   };
 
-  const handleVerifyMe = async () => {
-    if (!user?._id) return;
-    try {
-      await dispatch(simulateVerifyAccount({ userId: user._id, status: 'VERIFIED' })).unwrap();
-      Alert.alert('Account Verified', 'Your citizen account is now verified! You can participate in the chat.');
-      dispatch(fetchGroupInfo());
-      if (localityId) {
-        dispatch(fetchGroupMessages({ groupId: localityId }));
-        chatSocket.joinGroup(localityId);
-      }
-    } catch (err) {
-      Alert.alert('Verification Error', String(err));
-    }
+  const handleVerifyMe = () => {
+    navigation.navigate('VideoKyc');
   };
 
   const handleReport = async () => {
@@ -337,17 +341,21 @@ export const DiscussionThreadsScreen = ({ navigation }) => {
           <View style={[styles.unverifiedBanner, { backgroundColor: colors.warningBg, borderColor: colors.warning + '66' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.unverifiedTitle, { color: colors.warning }]}>
-                Verified Citizens Only
+                {user?.verificationStatus === 'PENDING' ? 'Police Video KYC Pending' : 'Police Verified Citizens Only'}
               </Text>
               <Text style={[styles.unverifiedDesc, { color: colors.textSecondary }]}>
-                Verify your account to share real-time updates in this locality chat.
+                {user?.verificationStatus === 'PENDING'
+                  ? 'Your KYC video is being reviewed on the Police Portal.'
+                  : 'Complete Video KYC for Police approval before posting in locality chat.'}
               </Text>
             </View>
             <TouchableOpacity
               style={[styles.verifyBtn, { backgroundColor: colors.primary }]}
               onPress={handleVerifyMe}
             >
-              <Text style={styles.verifyBtnText}>Verify Now</Text>
+              <Text style={styles.verifyBtnText}>
+                {user?.verificationStatus === 'PENDING' ? 'View Status' : 'Video KYC'}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -372,6 +380,10 @@ export const DiscussionThreadsScreen = ({ navigation }) => {
               keyExtractor={(item, idx) => String(item._id || idx)}
               renderItem={renderMessageItem}
               contentContainerStyle={styles.listContent}
+              initialNumToRender={20}
+              maxToRenderPerBatch={15}
+              windowSize={7}
+              removeClippedSubviews={Platform.OS === 'android'}
               onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
             />
           )}

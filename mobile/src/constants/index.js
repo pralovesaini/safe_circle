@@ -7,39 +7,39 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 
+export const CLOUD_BACKEND_URL = 'https://safe-circle-p590.onrender.com';
+
 /**
  * Intelligent Backend Host Resolver:
- * - On Web: Uses window.location.hostname:8000
- * - On iOS Simulator (!Device.isDevice): Uses http://localhost:8000 (avoids LAN proxy blocks)
- * - On Android Emulator (!Device.isDevice): Uses http://10.0.2.2:8000
- * - On Physical Device via Expo Go: Uses Expo Host LAN IP (e.g., 192.168.x.x:8000)
+ * - Explicit EXPO_PUBLIC_API_URL always wins
+ * - On Web dev: Uses window.location.hostname:8000
+ * - In Production / Standalone Release APK: Uses live Render HTTPS backend so any phone works anywhere
+ * - On Expo Go LAN Dev: Uses Expo Host LAN IP (e.g., 192.168.x.x:8000) or Emulator alias
  */
 const getBackendHost = () => {
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
-    const host = window.location.hostname || 'localhost';
-    return `http://${host}:8000`;
-  }
-  if (process.env.EXPO_PUBLIC_API_URL && /^https:\/\//i.test(process.env.EXPO_PUBLIC_API_URL)) {
+  if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '');
   }
-  if (!Device.isDevice) {
-    if (Platform.OS === 'android') {
-      return 'http://10.0.2.2:8000';
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const host = window.location.hostname || 'localhost';
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      return CLOUD_BACKEND_URL;
     }
-    return 'http://localhost:8000';
+    return `http://${host}:8000`;
+  }
+  const isDevRuntime = typeof __DEV__ !== 'undefined' && __DEV__;
+  if (!isDevRuntime) {
+    return CLOUD_BACKEND_URL;
   }
   const debuggerHost = Constants.expoConfig?.hostUri;
   if (debuggerHost) {
     const lanIp = debuggerHost.split(':')[0];
     return `http://${lanIp}:8000`;
   }
-  if (process.env.EXPO_PUBLIC_API_URL) {
-    return process.env.EXPO_PUBLIC_API_URL;
+  if (!Device.isDevice) {
+    return Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
   }
-  if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:8000';
-  }
-  return 'http://localhost:8000';
+  return CLOUD_BACKEND_URL;
 };
 
 export const BACKEND_SERVER_URL = getBackendHost();

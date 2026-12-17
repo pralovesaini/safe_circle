@@ -61,12 +61,49 @@ export const api = {
     const res = await adminApi.get('/admin/users', { params });
     return res.data?.data;
   },
+  getUserDetails: async (id) => {
+    const res = await adminApi.get(`/admin/users/${id}/details`);
+    return res.data?.data;
+  },
   verifyUser: async (id, verificationStatus, notes = '') => {
     const res = await adminApi.patch(`/admin/users/${id}/verify`, { verificationStatus, notes });
     return res.data;
   },
   restrictUser: async (id, durationMinutes, reason) => {
     const res = await adminApi.patch(`/admin/users/${id}/restrict`, { durationMinutes, reason });
+    return res.data;
+  },
+
+  // Video KYC Police Review
+  getKycSubmissions: async (params) => {
+    const res = await adminApi.get('/admin/kyc', { params });
+    return res.data?.data;
+  },
+  getKycVideoUrl: (kycOrId) => {
+    if (kycOrId && typeof kycOrId === 'object' && kycOrId.videoUrl && /^https?:\/\//i.test(kycOrId.videoUrl)) {
+      return kycOrId.videoUrl;
+    }
+    const id = typeof kycOrId === 'object' ? kycOrId?._id : kycOrId;
+    const base = String(getApiBaseUrl() || '/api').replace(/\/+$/, '');
+    const token = localStorage.getItem('safecircle_admin_token') || '';
+    return `${base}/admin/kyc/${id}/video?token=${encodeURIComponent(token)}`;
+  },
+  getKycDocumentUrl: (kycOrId) => {
+    if (
+      kycOrId &&
+      typeof kycOrId === 'object' &&
+      kycOrId.documentPhotoUrl &&
+      /^https?:\/\//i.test(kycOrId.documentPhotoUrl)
+    ) {
+      return kycOrId.documentPhotoUrl;
+    }
+    const id = typeof kycOrId === 'object' ? kycOrId?._id : kycOrId;
+    const base = String(getApiBaseUrl() || '/api').replace(/\/+$/, '');
+    const token = localStorage.getItem('safecircle_admin_token') || '';
+    return `${base}/admin/kyc/${id}/document?token=${encodeURIComponent(token)}`;
+  },
+  reviewKycSubmission: async (submissionId, decision, notes = '') => {
+    const res = await adminApi.patch(`/admin/kyc/${submissionId}/review`, { decision, notes });
     return res.data;
   },
 

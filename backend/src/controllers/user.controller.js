@@ -175,6 +175,14 @@ export const updateVerificationStatus = async (req, res, next) => {
       });
     }
 
+    const isStaff = ['MODERATOR', 'POLICE_ADMIN'].includes(req.user?.role);
+    if (!isStaff && status === 'VERIFIED') {
+      return res.status(403).json({
+        success: false,
+        message: 'Self-verification is disabled. Please submit Video KYC for Police approval.'
+      });
+    }
+
     const targetUser = await User.findById(userId);
     if (!targetUser) {
       return res.status(404).json({

@@ -30,11 +30,22 @@ export const LocalitySelectScreen = ({ navigation }) => {
 
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
+  const [savedLocalities, setSavedLocalities] = useState([]);
   const [searching, setSearching] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [detectingGps, setDetectingGps] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const debounceRef = useRef(null);
+
+  useEffect(() => {
+    localityApi
+      .getAllLocalities()
+      .then((res) => {
+        const list = res?.data?.localities || res?.localities || [];
+        if (Array.isArray(list)) setSavedLocalities(list);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const query = search.trim();
@@ -243,7 +254,7 @@ export const LocalitySelectScreen = ({ navigation }) => {
           </View>
         ) : (
           <FlatList
-            data={results}
+            data={search.trim().length >= 2 ? results : savedLocalities}
             keyExtractor={(item, idx) => `${item._id || item.areaCode || item.name}_${idx}`}
             renderItem={renderItem}
             keyboardShouldPersistTaps="handled"

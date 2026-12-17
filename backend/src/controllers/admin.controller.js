@@ -9,7 +9,8 @@ import {
   HelpRequest,
   AuditLog,
   Locality,
-  PoliceStation
+  PoliceStation,
+  KycSubmission
 } from '../models/index.js';
 import { ModelEvaluator } from '../ai/evaluation/evaluator.js';
 import { LocalHinglishNlpProvider } from '../ai/providers/localHinglishNlpProvider.js';
@@ -33,7 +34,8 @@ export const getOverview = async (req, res, next) => {
       pendingVerifications,
       verifiedUsers,
       flaggedSpamMessages,
-      totalAuditLogs
+      totalAuditLogs,
+      pendingKycCount
     ] = await Promise.all([
       Report.countDocuments(),
       Report.countDocuments({ reportStatus: REPORT_STATUS.REPORTED }),
@@ -48,7 +50,8 @@ export const getOverview = async (req, res, next) => {
       ChatMessage.countDocuments({
         $or: [{ 'aiModeration.isSpam': true }, { 'reports.0': { $exists: true } }]
       }),
-      AuditLog.countDocuments()
+      AuditLog.countDocuments(),
+      KycSubmission.countDocuments({ status: 'PENDING' })
     ]);
 
     const recentAuditLogs = await AuditLog.find()
@@ -85,7 +88,8 @@ export const getOverview = async (req, res, next) => {
       pendingVerifications,
       verifiedUsers,
       flaggedSpamMessages,
-      totalAuditLogs
+      totalAuditLogs,
+      pendingKycCount
     };
 
     res.status(200).json({
@@ -127,10 +131,12 @@ export const getUsers = async (req, res, next) => {
 
     const users = await User.find(query)
       .populate('locality', 'name areaCode')
+      .populate('latestKycId', 'status verificationCode idType idNumberMasked storageProvider videoUrl documentPhotoUrl createdAt reviewNotes')
       .select('-password')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit, 10));
+      .limit(parseInt(limit, 10))
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -140,6 +146,49 @@ export const getUsers = async (req, res, next) => {
           totalCount,
           currentPage: parseInt(page, 10),
           totalPages: Math.ceil(totalCount / parseInt(limit, 10))
+        }
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/admin/users/:id/details
+ * Retrieve complete citizen profile + all recorded Video KYC details & history for Police inspection
+ */
+export const getUserDetails = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const targetUser = await User.findById(id)
+      .populate('locality', 'name areaCode centerLatitude centerLongitude')
+      .select('-password')
+      .lean();
+
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const [kycSubmissions, reportsCount, sosCount] = await Promise.all([
+      KycSubmission.find({ user: targetUser._id })
+        .populate('locality', 'name areaCode')
+        .populate('reviewedBy', 'fullName role')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Report.countDocuments({ user: targetUser._id }),
+      SosAlert.countDocuments({ sender: targetUser._id })
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        user: targetUser,
+        latestKyc: kycSubmissions[0] || null,
+        kycHistory: kycSubmissions,
+        activityStats: {
+          reportsCount,
+          sosCount
         }
       }
     });

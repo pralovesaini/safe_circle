@@ -6,7 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Linking,
-  Alert
+  Alert,
+  Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -58,13 +59,14 @@ export const HomeScreen = ({ navigation }) => {
       .catch(() => {});
   }, [dispatch, handleDetectGps]);
 
+  const userLocalityId = user?.locality?._id || user?.locality;
   useEffect(() => {
-    const locId = selectedLocality?._id || user?.locality?._id || user?.locality;
+    const locId = selectedLocality?._id || userLocalityId;
     if (locId && locId !== 'real_gps_loc') {
       dispatch(fetchNotices({ locality: locId }));
       dispatch(fetchReports({ locality: locId }));
     }
-  }, [user, selectedLocality?._id, dispatch]);
+  }, [userLocalityId, selectedLocality?._id, dispatch]);
 
   const handleToggleLocationShare = async () => {
     if (togglingShare) return;
@@ -154,21 +156,20 @@ export const HomeScreen = ({ navigation }) => {
           {/* Top Brand Header */}
           <View style={styles.brandHeader}>
             <View style={styles.brandLeft}>
-              <LinearGradient
-                colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.shieldBadge}
-              >
-                <MaterialCommunityIcons name="shield-account" size={24} color="#FFFFFF" />
-              </LinearGradient>
+              <View style={[styles.shieldBadge, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border }]}>
+                <Image
+                  source={require('../../../assets/images/safecircle-logo.png')}
+                  style={{ width: 42, height: 42, borderRadius: 10 }}
+                  resizeMode="contain"
+                />
+              </View>
               <View style={{ marginLeft: 10, flex: 1 }}>
                 <View style={styles.wordmarkRow}>
                   <Text style={[styles.wordmarkDark, { color: colors.textPrimary }]}>Safe</Text>
                   <Text style={[styles.wordmarkAccent, { color: colors.primary }]}>Circle</Text>
                 </View>
                 <Text style={[styles.tagline, { color: colors.textSecondary }]}>
-                  Safe Today, Strong Tomorrow
+                  Safe Women. Stronger Society.
                 </Text>
               </View>
             </View>
@@ -450,9 +451,9 @@ const styles = StyleSheet.create({
     flex: 1
   },
   shieldBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#A41D3D',

@@ -20,6 +20,7 @@ import {
   directMessageReceived
 } from '../redux/slices/chatSlice.js';
 import { upsertReport } from '../redux/slices/reportsSlice.js';
+import { setVerificationFromKyc, refreshUserProfile } from '../redux/slices/authSlice.js';
 
 export const GlobalNotificationBridge = () => {
   const { colors } = useTheme();
@@ -104,6 +105,9 @@ export const GlobalNotificationBridge = () => {
       if (payload.type === 'MESSAGE') {
         dispatch(fetchDirectConversations());
       }
+      if (payload.type === 'SYSTEM' && payload.data?.verificationStatus) {
+        dispatch(setVerificationFromKyc(payload.data));
+      }
     });
 
     const unsubReqRx = chatSocket.on('chat_request_received', () => {
@@ -132,10 +136,19 @@ export const GlobalNotificationBridge = () => {
       }
     });
 
+    const unsubKyc = chatSocket.on('verification_status_updated', (payload) => {
+      if (payload && String(payload.userId) === String(user._id)) {
+        dispatch(setVerificationFromKyc(payload));
+      }
+    });
+
     // Periodic silent sync every 30s in case socket reconnected while idle
     const poll = setInterval(() => {
       dispatch(fetchNotifications({ locality: localityId }));
       dispatch(fetchDirectConversations());
+      if (user?.verificationStatus !== 'VERIFIED') {
+        dispatch(refreshUserProfile());
+      }
     }, 30000);
 
     let responseSub = null;
@@ -154,6 +167,7 @@ export const GlobalNotificationBridge = () => {
       unsubReqRx();
       unsubReqUpd();
       unsubReport();
+      unsubKyc();
       clearInterval(poll);
       if (responseSub) responseSub.remove();
     };

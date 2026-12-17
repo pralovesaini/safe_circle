@@ -111,14 +111,14 @@ export const getReports = async (req, res, next) => {
       .populate('locality', 'name areaCode')
       .populate('reviewedBy', 'fullName role')
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(100)
+      .lean();
 
     // Apply privacy masking for anonymous reports and public sanitized description
     const isStaff = ['MODERATOR', 'POLICE_ADMIN'].includes(user.role);
     const reqUserId = user._id.toString();
 
-    const sanitizedReports = reports.map((r) => {
-      const doc = r.toObject();
+    const sanitizedReports = reports.map((doc) => {
       if (doc.isAnonymous && doc.user?._id?.toString() !== reqUserId && !isStaff) {
         doc.user = { fullName: 'Anonymous Citizen', role: 'CITIZEN' };
       }

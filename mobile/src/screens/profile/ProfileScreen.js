@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   StyleSheet,
   View,
@@ -14,7 +15,7 @@ import { AppBackground } from '../../components/AppBackground.js';
 import { AppCard } from '../../components/AppCard.js';
 import { AppButton } from '../../components/AppButton.js';
 import { useSelector, useDispatch } from 'react-redux';
-import { logoutUser } from '../../redux/slices/authSlice.js';
+import { logoutUser, refreshUserProfile } from '../../redux/slices/authSlice.js';
 
 export const ProfileScreen = ({ navigation }) => {
   const { colors, typography, spacing } = useTheme();
@@ -22,6 +23,12 @@ export const ProfileScreen = ({ navigation }) => {
   const user = useSelector((state) => state.auth.user);
   const selectedLocality = useSelector(
     (state) => state.locality.selectedLocality || state.locality.currentLocality || state.auth.user?.locality
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      dispatch(refreshUserProfile());
+    }, [dispatch])
   );
 
   const handleLogout = () => {
@@ -53,9 +60,26 @@ export const ProfileScreen = ({ navigation }) => {
                   {user?.email || ''}
                 </Text>
                 <View style={styles.verifiedBadge}>
-                  <Ionicons name="checkmark-circle" size={13} color="#34D399" style={{ marginRight: 5 }} />
+                  <Ionicons
+                    name={
+                      user?.verificationStatus === 'VERIFIED'
+                        ? 'checkmark-circle'
+                        : user?.verificationStatus === 'PENDING'
+                        ? 'time'
+                        : 'shield-outline'
+                    }
+                    size={13}
+                    color={
+                      user?.verificationStatus === 'VERIFIED'
+                        ? '#34D399'
+                        : user?.verificationStatus === 'PENDING'
+                        ? '#FFE3B3'
+                        : '#FFB173'
+                    }
+                    style={{ marginRight: 5 }}
+                  />
                   <Text style={styles.verifiedText}>
-                    {(user?.role || 'CITIZEN').replace('_', ' ')} • {user?.verificationStatus || 'VERIFIED'}
+                    {(user?.role || 'CITIZEN').replace('_', ' ')} • {user?.verificationStatus || 'UNVERIFIED'}
                   </Text>
                 </View>
               </View>
@@ -77,35 +101,45 @@ export const ProfileScreen = ({ navigation }) => {
               </TouchableOpacity>
             </AppCard>
 
-            <AppCard style={styles.splitCard}>
-              <View style={styles.splitHeader}>
-                <Ionicons name="shield-checkmark" size={16} color={colors.success} />
-                <Text style={[styles.splitLabel, { color: colors.textMuted }]}>Status</Text>
-              </View>
-              <Text
-                style={[
-                  styles.trustValue,
-                  {
-                    color:
-                      user?.verificationStatus === 'VERIFIED'
-                        ? colors.success
-                        : colors.primary,
-                    fontSize: 17
-                  }
-                ]}
-              >
-                {user?.verificationStatus === 'VERIFIED'
-                  ? 'Verified'
-                  : user?.verificationStatus === 'PENDING'
-                  ? 'Pending'
-                  : 'Citizen'}
-              </Text>
-              <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-                {user?.verificationStatus === 'VERIFIED'
-                  ? 'Verified Neighbor'
-                  : 'Standard Account'}
-              </Text>
-            </AppCard>
+            <TouchableOpacity
+              style={{ flex: 1 }}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('VideoKyc')}
+            >
+              <AppCard style={styles.splitCard}>
+                <View style={styles.splitHeader}>
+                  <Ionicons name="shield-checkmark" size={16} color={user?.verificationStatus === 'VERIFIED' ? colors.success : colors.primary} />
+                  <Text style={[styles.splitLabel, { color: colors.textMuted }]}>Status</Text>
+                </View>
+                <Text
+                  style={[
+                    styles.trustValue,
+                    {
+                      color:
+                        user?.verificationStatus === 'VERIFIED'
+                          ? colors.success
+                          : user?.verificationStatus === 'PENDING'
+                          ? colors.warning
+                          : colors.primary,
+                      fontSize: 17
+                    }
+                  ]}
+                >
+                  {user?.verificationStatus === 'VERIFIED'
+                    ? 'Verified'
+                    : user?.verificationStatus === 'PENDING'
+                    ? 'KYC Pending'
+                    : 'Verify KYC'}
+                </Text>
+                <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+                  {user?.verificationStatus === 'VERIFIED'
+                    ? 'Police Verified'
+                    : user?.verificationStatus === 'PENDING'
+                    ? 'Under Police Review'
+                    : 'Tap for Video KYC'}
+                </Text>
+              </AppCard>
+            </TouchableOpacity>
           </View>
 
           {/* Menu Navigation */}
@@ -114,6 +148,31 @@ export const ProfileScreen = ({ navigation }) => {
           </Text>
 
           <AppCard style={styles.menuCard}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => navigation.navigate('VideoKyc')}
+              activeOpacity={0.75}
+            >
+              <View style={[styles.menuIconWrap, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="videocam" size={19} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[typography.subtitle, { color: colors.textPrimary }]}>
+                  Police Video KYC Verification
+                </Text>
+                <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
+                  {user?.verificationStatus === 'VERIFIED'
+                    ? 'Identity verified by Police Portal ✓'
+                    : user?.verificationStatus === 'PENDING'
+                    ? 'Video submitted — awaiting Police approval'
+                    : 'Record ID video for Police verification'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <View style={[styles.divider, { backgroundColor: colors.divider }]} />
+
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => navigation.navigate('TrustedContacts')}

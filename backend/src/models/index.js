@@ -15,4 +15,5 @@ export { PoliceStation } from './policeStation.model.js';
 export { DirectMessage } from './directMessage.model.js';
 export { ChatRequest } from './chatRequest.model.js';
 export { Notification } from './notification.model.js';
+export { KycSubmission } from './kycSubmission.model.js';
 

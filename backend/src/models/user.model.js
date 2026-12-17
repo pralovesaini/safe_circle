@@ -46,6 +46,28 @@ const userSchema = new mongoose.Schema(
       },
       default: 'UNVERIFIED'
     },
+    kycStatus: {
+      type: String,
+      enum: ['NOT_SUBMITTED', 'PENDING', 'APPROVED', 'REJECTED'],
+      default: 'NOT_SUBMITTED'
+    },
+    kycChallengeCode: {
+      type: String,
+      default: null
+    },
+    kycRejectionReason: {
+      type: String,
+      default: ''
+    },
+    kycSubmittedAt: {
+      type: Date,
+      default: null
+    },
+    latestKycId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'KycSubmission',
+      default: null
+    },
     messagingRestrictedUntil: {
       type: Date,
       default: null

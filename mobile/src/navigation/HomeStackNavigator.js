@@ -10,6 +10,7 @@ import HelpRequestDetailsScreen from '../screens/help/HelpRequestDetailsScreen.j
 import SOSScreen from '../screens/sos/SOSScreen.js';
 import MapScreen from '../screens/map/MapScreen.js';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen.js';
+import VideoKycScreen from '../screens/profile/VideoKycScreen.js';
 import { useTheme } from '../theme/ThemeContext.js';
 
 const Stack = createNativeStackNavigator();
@@ -75,6 +76,11 @@ export const HomeStackNavigator = () => {
         name="Notifications"
         component={NotificationsScreen}
         options={{ title: 'Notifications Center' }}
+      />
+      <Stack.Screen
+        name="VideoKyc"
+        component={VideoKycScreen}
+        options={{ title: 'Police Video KYC' }}
       />
     </Stack.Navigator>
   );

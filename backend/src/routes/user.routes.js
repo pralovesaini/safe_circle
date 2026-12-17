@@ -7,6 +7,12 @@ import {
   unblockUser,
   updateVerificationStatus
 } from '../controllers/user.controller.js';
+import {
+  getKycChallenge,
+  getMyKycStatus,
+  submitVideoKyc,
+  kycMediaUpload
+} from '../controllers/kyc.controller.js';
 import { updateProfileValidator, changePasswordValidator } from '../validators/user.validator.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { authenticateUser } from '../middleware/authenticateUser.js';
@@ -26,6 +32,18 @@ router.delete('/block/:userId', unblockUser);
 
 // Verification status updater
 router.patch('/:userId/verification', updateVerificationStatus);
+
+// Video KYC routes (Citizen submission & status)
+router.get('/kyc/challenge', getKycChallenge);
+router.get('/kyc/status', getMyKycStatus);
+router.post(
+  '/kyc',
+  kycMediaUpload.fields([
+    { name: 'video', maxCount: 1 },
+    { name: 'documentPhoto', maxCount: 1 }
+  ]),
+  submitVideoKyc
+);
 
 export default router;
 

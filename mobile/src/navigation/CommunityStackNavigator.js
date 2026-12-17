@@ -6,6 +6,7 @@ import DirectChatScreen from '../screens/chat/DirectChatScreen.js';
 import GroupMembersScreen from '../screens/chat/GroupMembersScreen.js';
 import NoticeBoardScreen from '../screens/community/NoticeBoardScreen.js';
 import NotificationsScreen from '../screens/notifications/NotificationsScreen.js';
+import VideoKycScreen from '../screens/profile/VideoKycScreen.js';
 import { useTheme } from '../theme/ThemeContext.js';
 
 const Stack = createNativeStackNavigator();
@@ -52,6 +53,11 @@ export const CommunityStackNavigator = () => {
         name="Notifications"
         component={NotificationsScreen}
         options={{ title: 'Emergency Notifications' }}
+      />
+      <Stack.Screen
+        name="VideoKyc"
+        component={VideoKycScreen}
+        options={{ title: 'Police Video KYC' }}
       />
     </Stack.Navigator>
   );

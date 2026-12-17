@@ -41,6 +41,19 @@ export const fetchCurrentUser = createAsyncThunk('auth/fetchCurrentUser', async 
   }
 });
 
+export const refreshUserProfile = createAsyncThunk('auth/refreshUserProfile', async (_, { rejectWithValue }) => {
+  try {
+    const res = await authApi.getMe();
+    const user = res?.data?.user;
+    if (user) {
+      await secureStorage.setItem(STORAGE_KEYS.USER_DATA, user);
+    }
+    return { user };
+  } catch (error) {
+    return rejectWithValue(error.message || 'Failed to refresh profile');
+  }
+});
+
 export const logoutUser = createAsyncThunk('auth/logoutUser', async () => {
   try {
     await authApi.logout();
@@ -94,6 +107,16 @@ export const authSlice = createSlice({
     },
     clearAuthError: (state) => {
       state.error = null;
+    },
+    setVerificationFromKyc: (state, action) => {
+      if (state.user) {
+        const { verificationStatus, kycStatus, kycRejectionReason, fullName } = action.payload || {};
+        if (verificationStatus) state.user.verificationStatus = verificationStatus;
+        if (kycStatus) state.user.kycStatus = kycStatus;
+        if (kycRejectionReason !== undefined) state.user.kycRejectionReason = kycRejectionReason;
+        if (fullName) state.user.fullName = fullName;
+        secureStorage.setItem(STORAGE_KEYS.USER_DATA, state.user).catch(() => {});
+      }
     }
   },
   extraReducers: (builder) => {
@@ -155,9 +178,21 @@ export const authSlice = createSlice({
           state.user.verificationStatus = action.payload.verificationStatus;
           secureStorage.setItem(STORAGE_KEYS.USER_DATA, state.user).catch(() => {});
         }
+      })
+      // Safe silent profile refresh
+      .addCase(refreshUserProfile.fulfilled, (state, action) => {
+        if (action.payload?.user) {
+          state.user = action.payload.user;
+        }
       });
   }
 });
 
-export const { loginSuccess, updateUser, updateUserLocality, clearAuthError } = authSlice.actions;
+export const {
+  loginSuccess,
+  updateUser,
+  updateUserLocality,
+  clearAuthError,
+  setVerificationFromKyc
+} = authSlice.actions;
 export default authSlice.reducer;

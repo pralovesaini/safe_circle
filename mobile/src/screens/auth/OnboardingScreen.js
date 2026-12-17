@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext.js';
@@ -58,15 +58,12 @@ export const OnboardingScreen = ({ navigation }) => {
       return (
         <View style={styles.orbCluster}>
           <View style={[styles.orbGlow, { backgroundColor: orbHalo }]} />
-          <View style={[styles.orbCircle, styles.orbLg, { backgroundColor: orbSurface, borderColor: colors.border }]}>
-            <LinearGradient
-              colors={colors.gradientPrimary || ['#CA2851', '#FF6766']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.orbCenterBadge}
-            >
-              <Ionicons name="shield-checkmark" size={32} color="#FFFFFF" />
-            </LinearGradient>
+          <View style={[styles.orbCircle, styles.orbLg, { backgroundColor: '#FFFFFF', borderColor: colors.border }]}>
+            <Image
+              source={require('../../../assets/images/safecircle-logo.png')}
+              style={{ width: 100, height: 100, borderRadius: 24 }}
+              resizeMode="contain"
+            />
           </View>
           <View style={[styles.orbCircle, styles.orbMd1, { backgroundColor: orbSurface, borderColor: colors.border }]} />
           <View style={[styles.orbCircle, styles.orbMd2, { backgroundColor: orbSurface, borderColor: colors.border }]} />
